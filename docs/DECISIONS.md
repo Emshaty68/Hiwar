@@ -58,7 +58,7 @@ Local check of `E:\projects` (read-only): `winston` has the same `init` header a
 | # | Decision | Status | Notes |
 |---|---|---|---|
 | **D1** | Three releases: 0.1 walking skeleton (≈ 28 h) · 0.2 content + agent UI · 0.3 complete + ship | ✅ Approved | |
-| **D2** | Streamdown (+ `@streamdown/code`) as the markdown engine | ✅ Approved, conditional | Only if spike **T0.2** passes on our Arabic/English fixtures. If it fails, come back here before choosing `react-markdown` + `remend`. |
+| **D2** | Streamdown (+ `@streamdown/code`) as the markdown engine | ✅ **GO** after spike T0.2 (2026-11-30) | Conditions A1–A6 from [spikes/streamdown.md](spikes/streamdown.md) §3 are built into T0.4, T1.4, T2.1, T2.2 and T5.1 |
 | **D3** | Ship the **AI SDK adapter only**. The generic SSE adapter's architecture and interface are documented, **not implemented** in v1 | ✏️ Changed → approved | Interface: ARCHITECTURE.md §6 |
 | **D4** | One Next.js app with `registry/`; shadcn registry served from the demo; no monorepo, no npm package | ✅ Approved | |
 | **D5** | Hiwar tokens mapped onto shadcn CSS variables; new: `--code`, `--warning*`, `--success*` | ✅ Approved | |
@@ -70,6 +70,8 @@ Local check of `E:\projects` (read-only): `winston` has the same `init` header a
 | **D11** | Teal accent; amber only for approval states; **contrast validated in both themes** | ✅ Approved | Validated 2026-11-30: all text pairs pass AA. `border/strong` was 1.66:1 / 1.86:1 and is now `#8F887C` / `#756E62` (≥ 3:1). Details: DESIGN.md "Contrast". |
 | **D12** | Hiwar targets **React 19 + Tailwind v4 + shadcn only**. P3: run `shadcn init` in Learn2UX when P3 starts. P4: Donatella Scout is **its own Next.js app**, not inside the Donatella Vite SPA. Neither repo is touched until the security finding is resolved. | ✅ Approved (after investigation) | Facts and security finding: "D12 investigation" above |
 | **D13** | pnpm everywhere in Hiwar (local, CI, Vercel); consumer apps keep their own package manager | ✅ Approved | |
+| **D14** | **Code blocks are fully LTR, header included**, in both UI directions; only their labels are translated | ✅ Approved 2026-11-30 | Replaces "header chrome mirrors with the UI". Mirroring needs a `pre` override, which drops Streamdown's highlighting (spike Q5). |
+| **D15** | `streamdown@2.8.1` and `@streamdown/code@2.0.1` (exact versions) and their Tailwind `@source` lines stay on `main` from T0.2 | ✅ Approved 2026-11-30 | T1.4 uses them next; avoids removing and re-adding |
 
 ## Rules that came out of this review
 

@@ -19,8 +19,9 @@ hiwar/
 │  │  ├─ thread.tsx           scroll container (use-stick-to-bottom), empty state, live region
 │  │  ├─ message.tsx          renders parts by type; status line (stopped / error)
 │  │  ├─ message-actions.tsx  copy, retry, edit
-│  │  ├─ markdown.tsx         Streamdown wrapper: dir="auto", code plugin, citation plugin, link policy
-│  │  ├─ code-block.tsx       header chrome (language, copy) around Streamdown's highlighted code
+│  │  ├─ markdown.tsx         Streamdown wrapper: dir="auto" + per-element dir plugin, code plugin config,
+│  │  │                       citation plugin, image placeholder, accessible link dialog, translations
+│  │  ├─ rehype-dir.ts        sets dir on p/li/h*/blockquote in streaming mode too (spike A1)
 │  │  ├─ tool-call-card.tsx
 │  │  ├─ approval-card.tsx
 │  │  ├─ citation.tsx         CitationMarker + CitationPreview (popover)
@@ -121,8 +122,9 @@ Deliberately left out of v1: reasoning parts, custom `data-*` parts, per-message
 |---|---|---|
 | Page (`<html lang dir>`) | The app | From the route locale (`/ar`, `/en`) |
 | Hiwar chrome (buttons, labels, layout) | `HiwarProvider` | `locale` + `dir` props; logical CSS only (`ms-*`, `pe-*`, `start-*`, `text-start`) |
-| Markdown blocks | Streamdown `dir="auto"` | Per block, by the majority of strong characters; code excluded |
-| Code (blocks and inline) | Fixed | Always LTR, isolated |
+| Markdown blocks | Streamdown `dir="auto"` + `rehype-dir.ts` | Per paragraph, list item, heading and quote, by the majority of strong characters; code excluded. Streamdown alone does this only per top-level block while streaming (spike Q2). |
+| Tables | One direction per table | Cells get `unicode-bidi: plaintext`, not their own `dir`, so columns stay aligned (spike A2) |
+| Code (blocks and inline) | Fixed | Always LTR, isolated. Code blocks are LTR **including their header** (D14). |
 | Composer text | `detectDirection` on input | Same rule as markdown, so what you type and what you read agree |
 | Numbers, dates, plurals, units | `core/format.ts` | `Intl.*` with `-u-nu-latn` by default; `<HiwarProvider numberingSystem="latn" \| "arab">` overrides it (D7). Sizes and units use `Intl.NumberFormat` unit style (`10 ميغابايت`), never a raw `10 MB` inside Arabic text. |
 
