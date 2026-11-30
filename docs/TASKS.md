@@ -25,7 +25,7 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 - **Acceptance:** `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm e2e` and `pnpm build` pass locally and in CI; an import from `ui/` into `ai` fails lint.
 - **Tests:** one smoke unit test, one smoke Playwright test (page loads in `/ar` with `dir="rtl"`).
 
-### T0.2 Spike: Streamdown with Arabic content · M
+### T0.2 Spike: Streamdown with Arabic content · M · ✅ done 2026-11-30 (GO, see [spikes/streamdown.md](spikes/streamdown.md))
 - **Objective:** prove the riskiest assumption before building on it (audit R2, R3, M7).
 - **Files:** throwaway `app/spike/page.tsx`; findings in `docs/spikes/streamdown.md`
 - **Depends on:** T0.1
@@ -43,7 +43,7 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 - **Objective:** Figma tokens become CSS variables (DESIGN.md mapping).
 - **Files:** `app/globals.css`, `app/fonts.ts` (`next/font`), `registry/hiwar/ui/tokens.stories.tsx`
 - **Depends on:** T0.1, T0.3, D5, D6
-- **Acceptance:** Tokens story matches Figma swatches in light and dark.
+- **Acceptance:** Tokens story matches Figma swatches in light and dark. The mono font stack has an Arabic fallback (`"IBM Plex Mono", "Noto Sans Arabic", monospace`) so Arabic comments in code aren't letter-spaced (spike A6).
 - **Tests:** axe colour-contrast check on the Tokens story page (Playwright).
 
 ## M1 · Walking skeleton (vertical slice)
@@ -70,9 +70,16 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ### T1.4 Markdown component · M
 - **Files:** `registry/hiwar/ui/markdown.tsx` + story + test
-- **Depends on:** T0.2 (go), T1.1
-- **Acceptance:** blocks get `dir` from Streamdown; code is LTR; `javascript:` links and remote images are removed; partial markdown doesn't flicker in the "mid-stream" story.
-- **Tests:** Testing Library: `dir` attributes per block for the 3 fixtures; sanitising cases.
+- **Depends on:** T0.2 (GO), T1.1
+- **Acceptance** (spike conditions A1, A2, A4, A5 included):
+  - A small rehype plugin sets `dir` on every `p`, `li`, `h1–h6` and `blockquote` with the same majority rule as `detectDirection`, **in streaming mode too**: the spike's mixed list gets per-item direction while streaming. If that can't be done cleanly, fall back to `mode="static"` once the message is complete, and say so in the PR.
+  - Tables take one direction for the whole table; cells use `unicode-bidi: plaintext` (no per-cell `dir`).
+  - Code is LTR; Streamdown's defaults stay first in `remarkPlugins` (ours are appended).
+  - `javascript:` links are blocked; `components.img` renders a placeholder that never requests the remote URL.
+  - External links go through `linkSafety.renderModal` with our own Radix dialog (`role="dialog"`, focus trap, ar/en text); `onLinkCheck` allow-lists configured hosts.
+  - Streamdown's UI strings come from `core/strings.ts` through `translations`.
+  - Partial markdown doesn't flicker in the "mid-stream" story.
+- **Tests:** Testing Library: `dir` per block for the fixtures, including the mixed list in streaming mode; table cells have no `dir`; image placeholder makes no request; sanitising cases; the link dialog has `role="dialog"` and both languages.
 
 ### T1.5 Thread and Message (text parts) · M
 - **Files:** `registry/hiwar/ui/{hiwar-provider,thread,message}.tsx` + stories + tests
@@ -95,13 +102,13 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 ## M2 · Rich content
 
 ### T2.1 Code block chrome · M
-- Header with language and Copy (localised), always-LTR body, lazy-loaded highlighting. **Tests:** Playwright clipboard check; Testing Library `dir="ltr"` inside an RTL message. Depends on T1.4.
+- Configure Streamdown's built-in code block, **fully LTR including the header** (D14): localised labels through `translations`, download turned off through `controls`, Hiwar icons through `icons`, line numbers on, highlighting loaded lazily. **Never override `pre` or `code`**: that drops highlighting (spike A3). **Tests:** Playwright clipboard check; Testing Library `dir="ltr"` inside an RTL message; highlighted tokens present. Depends on T1.4.
 
 ### T2.2 Bidi fixture suite and visual tests · M
 - Add the remaining fixtures (ARCHITECTURE §7); Playwright screenshot per fixture × direction; per-platform snapshot paths; committed Linux baselines gate CI; `pnpm visual:baseline` / `pnpm visual` for local comparison; a manual workflow to update Linux baselines (D10, WORKFLOW.md "Visual tests"). **Tests:** the screenshots themselves. Depends on T1.7.
 
 ### T2.3 Citations · L
-- Source parts → remark plugin turns `[n]` into `CitationMarker` (only when source `n` exists, never in code) → `CitationPreview` popover on hover and focus, Escape to close; source list under the message. **Tests:** unit for the plugin (including `[1]` in code and a missing source); Testing Library for keyboard open/close; e2e on the citations fixture. Depends on T1.4, T1.3.
+- Source parts → remark plugin (start from the spike's version in [spikes/streamdown.md](spikes/streamdown.md), appendix) turns `[n]` into `CitationMarker` (only when source `n` exists, never in code) → `CitationPreview` popover on hover and focus, Escape to close; source list under the message. **Tests:** unit for the plugin (including `[1]` in code and a missing source); Testing Library for keyboard open/close; e2e on the citations fixture. Depends on T1.4, T1.3.
 
 ### T2.4 Message actions · M
 - Copy (plain text), Retry (regenerate), with localised labels; Retry after stop and after error. **Tests:** Testing Library callbacks; e2e retry after a failed fixture. Depends on T1.5.
@@ -128,7 +135,7 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 ## M5 · Quality and ship
 
 ### T5.1 Accessibility pass · M
-- Full keyboard path; visible focus; icon-button labels in both languages; focus after send / stop / approve; reduced motion; axe in 4 combinations fails CI. **Tests:** axe matrix spec; keyboard-only e2e. Depends on M3.
+- Full keyboard path; visible focus; icon-button labels in both languages; focus after send / stop / approve; reduced motion; the external-link dialog from T1.4 is announced as a dialog and traps focus; axe in 4 combinations fails CI. **Tests:** axe matrix spec; keyboard-only e2e. Depends on M3.
 
 ### T5.2 Registry · M
 - `registry.json`, `shadcn build`; a CI job installs 3 items into a fresh scratch Next.js app and builds it. **Tests:** that CI job. Depends on M3.
@@ -138,6 +145,6 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ---
 
-## First implementation task
+## Next task
 
-**T0.1 Project setup and CI.** All decisions it depends on (D4, D12, D13) are approved; it starts on your go-ahead. T0.2 (Streamdown spike) comes right after, because its go / no-go is the condition on D2 and decides how T1.4, T2.1 and T2.3 are built.
+T0.1 and T0.2 are done. Next is **T0.3 Storybook**, then T0.4 (tokens and fonts), which completes M0.

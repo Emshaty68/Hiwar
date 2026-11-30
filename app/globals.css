@@ -2,6 +2,10 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* Let Tailwind see the utility classes Streamdown and its code plugin use (Streamdown README). */
+@source "../node_modules/streamdown/dist/*.js";
+@source "../node_modules/@streamdown/code/dist/*.js";
+
 @custom-variant dark (&:is(.dark *));
 
 /* shadcn's neutral defaults below are placeholders: T0.4 replaces them with Hiwar's tokens (docs/DESIGN.md). */

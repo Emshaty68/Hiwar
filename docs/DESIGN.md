@@ -85,7 +85,7 @@ Spacing 4 · 8 · 12 · 16 · 20 · 24 · 32. Radius sm 6 · md 10 · lg 14 · x
 ## Component behaviour notes (for implementation)
 
 - **UserMessage:** bubble on the end side; the bottom corner nearest the end is smaller (the "tail").
-- **CodeBlock:** content always LTR; header (language, Copy/نسخ) mirrors with the UI.
+- **CodeBlock:** fully LTR in both UI directions, header included: language on the left, actions on the right (D14). Only labels are translated (Copy / نسخ). Built from Streamdown's own code block, never a `pre` override (spike A3).
 - **CitationMarker:** inline `[n]`, focusable button; opens CitationPreview on hover *and* focus; Escape closes it.
 - **ToolCallCard:** collapsed by default once done; expands with Enter/Space; input and output are LTR code.
 - **ApprovalCard:** amber border only while pending; after a decision it locks and shows who decided and when; Reject asks for an optional reason.
