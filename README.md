@@ -2,7 +2,7 @@
 
 An Arabic-first kit of React components for AI chat interfaces: streaming answers, tool calls, approvals, citations and attachments that work properly in Arabic (RTL) and English (LTR).
 
-> **Status:** early setup (task T0.1). Nothing usable yet. Plan and decisions live in [`docs/`](docs/).
+> **Status:** early setup (milestone M0). Nothing usable yet. Plan and decisions live in [`docs/`](docs/).
 
 ## Requirements
 
@@ -19,6 +19,8 @@ An Arabic-first kit of React components for AI chat interfaces: streaming answer
 | `pnpm test` | Unit and component tests (Vitest + Testing Library) |
 | `pnpm e2e` | Builds the app and runs Playwright (first time: `pnpm exec playwright install chromium`) |
 | `pnpm build` | Production build |
+| `pnpm storybook` | Component workbench at http://localhost:6006, with Locale, Direction and Theme in the toolbar |
+| `pnpm build-storybook` | Static Storybook build (runs in CI) |
 
 ## Docs
 

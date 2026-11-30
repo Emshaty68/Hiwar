@@ -16,7 +16,9 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "storybook": "storybook dev --port 6006",
+    "build-storybook": "storybook build"
   },
   "dependencies": {
     "@streamdown/code": "2.0.1",
@@ -33,6 +35,8 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
+    "@storybook/addon-a11y": "10.6.9",
+    "@storybook/nextjs-vite": "10.6.9",
     "@tailwindcss/postcss": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "8.0.0",
@@ -44,8 +48,10 @@
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.6",
     "jsdom": "31.0.1",
+    "storybook": "10.6.9",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
+    "vite": "8.4.0",
     "vitest": "5.1.2"
   }
 }

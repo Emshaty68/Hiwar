@@ -1,0 +1,7 @@
+# pnpm settings for this single-package repo.
+#
+# Install scripts are blocked unless listed here. Decide per package and keep the reason:
+# - esbuild (via Storybook/Vite): denied. Its postinstall only verifies/downloads the binary,
+#   which pnpm already installs as the platform package (@esbuild/<os>-<arch>). Checked in T0.3.
+allowBuilds:
+  esbuild: false
