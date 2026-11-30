@@ -85,6 +85,9 @@ The direction is right: own message types, deterministic fixtures, direction per
 | **`cn` package instead of `clsx` + `tailwind-merge`** | `shadcn init` (4.23) now generates `export { cn } from "cn"`. The package is published by shadcn (`github.com/shadcn-ui/cn`), with no install scripts and no dependencies. |
 | **Node 26** (`.node-version`) | Your fnm default; Vitest 5 and jsdom 31 need Node ≥ 22.12, and Vercel defaults to 26 |
 | **shadcn base `radix`, style `radix-nova`** | Radix gives `DirectionProvider` (M12); the colour theme is replaced in T0.4 |
+| **`vite` as a direct dev dependency** (T0.3) | `@storybook/nextjs-vite` declares Vite as a peer; with pnpm's strict layout it must be listed by us, pinned to the same 8.4.0 Vitest uses |
+| **esbuild install script denied** (T0.3, `pnpm-workspace.yaml`) | pnpm 12 blocks unapproved install scripts. esbuild's only verifies/downloads its binary, which pnpm already installs as `@esbuild/<os>-<arch>`; esbuild runs fine without it |
+| **`tsconfck` deprecation + TypeScript 5 peer warning are back** (T0.3) | Pulled in by `vite-plugin-storybook-nextjs` → `vite-tsconfig-paths`, not by us; harmless, nothing to fix on our side |
 
 **Dropped from the plan:** nothing. **Not added on purpose:** monorepo tooling, Docker, a state library, an i18n library (two locales and ~40 strings don't need one), Chromatic.
 

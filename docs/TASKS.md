@@ -32,7 +32,7 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 - **Acceptance:** with screenshots, answer each question: per-block direction for 6 sample strings (incl. `React هي مكتبة…`), code stays LTR, unclosed fence and half table during streaming, custom code header without losing highlighting (override `pre` vs plugin options), `[n]` → component via a remark plugin, link-safety behaviour. Ends in **go / no-go**.
 - **Tests:** none (spike). The spike page is deleted after.
 
-### T0.3 Storybook · S
+### T0.3 Storybook · S · ✅ done 2026-11-30 (Storybook 10.6, `@storybook/nextjs-vite`; checked in all 4 combinations)
 - **Objective:** a workbench with direction, locale and theme toggles.
 - **Files:** `.storybook/main.ts`, `.storybook/preview.tsx` (decorator wraps `HiwarProvider` stub + `.dark`), one sample story
 - **Depends on:** T0.1
@@ -147,4 +147,4 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ## Next task
 
-T0.1 and T0.2 are done. Next is **T0.3 Storybook**, then T0.4 (tokens and fonts), which completes M0.
+T0.1, T0.2 and T0.3 are done. Next is **T0.4 (tokens and fonts)**, which completes M0.

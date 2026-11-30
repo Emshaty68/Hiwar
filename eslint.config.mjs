@@ -53,6 +53,7 @@ const eslintConfig = defineConfig([
     'playwright-report/**',
     'test-results/**',
     'public/r/**',
+    'storybook-static/**',
   ]),
 ]);
 

@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   checks:
-    name: Lint, types, unit tests, build
+    name: Lint, types, unit tests, build, Storybook
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -28,6 +28,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm build-storybook
 
   e2e:
     name: End-to-end (Playwright)

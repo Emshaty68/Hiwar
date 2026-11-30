@@ -10,6 +10,9 @@ next-env.d.ts
 # typescript
 *.tsbuildinfo
 
+# storybook
+storybook-static/
+
 # testing
 coverage/
 test-results/
