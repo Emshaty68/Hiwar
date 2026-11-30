@@ -18,7 +18,7 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ## M0 · Foundation
 
-### T0.1 Project setup and CI · M
+### T0.1 Project setup and CI · M · ✅ done 2026-11-30 (commit `0b7e924`, CI run #1 green)
 - **Objective:** an empty but production-shaped repo, so every later task starts green.
 - **Files:** `package.json` (pnpm, Node 22+), `next.config.ts`, `tsconfig.json` (strict), `app/layout.tsx`, `app/globals.css`, `components.json` (`rtl: true`), `eslint.config.mjs` (with the folder import rules from ARCHITECTURE §2), `vitest.config.ts`, `playwright.config.ts`, `.github/workflows/ci.yml`, `.github/pull_request_template.md`, `README.md` (stub)
 - **Depends on:** D4, D12, D13 (all approved). Per D12, `package.json` sets `react`/`react-dom` ^19 and `tailwindcss` ^4.
