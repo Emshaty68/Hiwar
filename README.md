@@ -1,0 +1,25 @@
+# Hiwar · حوار
+
+An Arabic-first kit of React components for AI chat interfaces: streaming answers, tool calls, approvals, citations and attachments that work properly in Arabic (RTL) and English (LTR).
+
+> **Status:** early setup (task T0.1). Nothing usable yet. Plan and decisions live in [`docs/`](docs/).
+
+## Requirements
+
+- Node.js ≥ 22.12 (the repo pins 26 in `.node-version`; `fnm use` picks it up)
+- pnpm 12 (`corepack enable` or a standalone install)
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Demo app at http://localhost:3000 (`/` redirects to `/ar`) |
+| `pnpm lint` | ESLint, including the folder-boundary rules |
+| `pnpm typecheck` | Generates Next.js route types, then runs `tsc` |
+| `pnpm test` | Unit and component tests (Vitest + Testing Library) |
+| `pnpm e2e` | Builds the app and runs Playwright (first time: `pnpm exec playwright install chromium`) |
+| `pnpm build` | Production build |
+
+## Docs
+
+[Audit](docs/AUDIT.md) · [Architecture](docs/ARCHITECTURE.md) · [Design](docs/DESIGN.md) · [Tasks](docs/TASKS.md) · [Workflow](docs/WORKFLOW.md) · [Decisions](docs/DECISIONS.md)

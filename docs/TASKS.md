@@ -1,0 +1,143 @@
+# Hiwar milestones and tasks
+
+Status: **approved 2026-11-30** (all decisions recorded) · Each task = one branch, one PR, one GitHub issue.
+
+Size: **S** ≈ 1–2 h · **M** ≈ 3–4 h · **L** ≈ 5–7 h (including tests and review).
+
+## Releases: why three instead of "v1 in 2 weekends"
+
+The full plan is about **60–80 hours** with tests and docs. The roadmap gives Hiwar about 2 weekends. So ship in three releases, timed to when the roadmap needs each piece:
+
+| Release | Milestones | Effort | Needed by | What you can show |
+|---|---|---|---|---|
+| **0.1 Walking skeleton** | M0 + M1 | ≈ 28 h | End of roadmap week 2 | Arabic and English replies stream end-to-end, Stop works, tests and CI green, deployed |
+| **0.2 Content + agent UI** | M2 + M3 | ≈ 28 h | Week 5 (P3 needs citations) / week 6 (P4 needs approvals) | Code blocks, tables, citations, tool calls, approvals |
+| **0.3 Complete + ship** | M4 + M5 | ≈ 22 h | Week 7 | Attachments, edit, mobile, a11y matrix, registry, README, video |
+
+---
+
+## M0 · Foundation
+
+### T0.1 Project setup and CI · M
+- **Objective:** an empty but production-shaped repo, so every later task starts green.
+- **Files:** `package.json` (pnpm, Node 22+), `next.config.ts`, `tsconfig.json` (strict), `app/layout.tsx`, `app/globals.css`, `components.json` (`rtl: true`), `eslint.config.mjs` (with the folder import rules from ARCHITECTURE §2), `vitest.config.ts`, `playwright.config.ts`, `.github/workflows/ci.yml`, `.github/pull_request_template.md`, `README.md` (stub)
+- **Depends on:** D4, D12, D13 (all approved). Per D12, `package.json` sets `react`/`react-dom` ^19 and `tailwindcss` ^4.
+- **Acceptance:** `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm e2e` and `pnpm build` pass locally and in CI; an import from `ui/` into `ai` fails lint.
+- **Tests:** one smoke unit test, one smoke Playwright test (page loads in `/ar` with `dir="rtl"`).
+
+### T0.2 Spike: Streamdown with Arabic content · M
+- **Objective:** prove the riskiest assumption before building on it (audit R2, R3, M7).
+- **Files:** throwaway `app/spike/page.tsx`; findings in `docs/spikes/streamdown.md`
+- **Depends on:** T0.1
+- **Acceptance:** with screenshots, answer each question: per-block direction for 6 sample strings (incl. `React هي مكتبة…`), code stays LTR, unclosed fence and half table during streaming, custom code header without losing highlighting (override `pre` vs plugin options), `[n]` → component via a remark plugin, link-safety behaviour. Ends in **go / no-go**.
+- **Tests:** none (spike). The spike page is deleted after.
+
+### T0.3 Storybook · S
+- **Objective:** a workbench with direction, locale and theme toggles.
+- **Files:** `.storybook/main.ts`, `.storybook/preview.tsx` (decorator wraps `HiwarProvider` stub + `.dark`), one sample story
+- **Depends on:** T0.1
+- **Acceptance:** sample story renders in all 4 combinations; `storybook build` runs in CI.
+- **Tests:** CI build step.
+
+### T0.4 Tokens and fonts in CSS · S
+- **Objective:** Figma tokens become CSS variables (DESIGN.md mapping).
+- **Files:** `app/globals.css`, `app/fonts.ts` (`next/font`), `registry/hiwar/ui/tokens.stories.tsx`
+- **Depends on:** T0.1, T0.3, D5, D6
+- **Acceptance:** Tokens story matches Figma swatches in light and dark.
+- **Tests:** axe colour-contrast check on the Tokens story page (Playwright).
+
+## M1 · Walking skeleton (vertical slice)
+
+**Exit criteria:** pick the "Arabic basic" scenario in the deployed demo → the reply streams → press Stop → the message shows "Stopped" and Retry. CI is green.
+
+### T1.1 Core types, direction, formatting · M
+- **Files:** `registry/hiwar/core/{types,direction,format,strings}.ts` + tests
+- **Depends on:** T0.1
+- **Acceptance:** types match ARCHITECTURE §4 (including the shared `HiwarChat` interface from §6); `detectDirection` uses the majority of strong characters and ignores code spans and URLs; `formatNumber('ar', 1234)` gives Latin digits by default and Arabic-Indic digits with `numberingSystem: 'arab'` (D7); `formatFileSize('ar', 10_000_000)` uses the localised unit, never a raw `MB`.
+- **Tests:** table tests: ≥ 15 direction cases, Arabic plurals for 0, 1, 2, 3, 11, 100, both numbering systems, file sizes in `ar` and `en`.
+
+### T1.2 Fixtures and replay route · M
+- **Files:** `fixtures/types.ts`, `fixtures/{ar-basic,en-basic,ar-code}.ts`, `fixtures/fold.ts`, `app/api/chat/route.ts`
+- **Depends on:** T1.1
+- **Acceptance:** `POST /api/chat?scenario=ar-basic` returns a UI message stream, identical every time; unknown scenario → 400; a `delay` param for slow streams.
+- **Tests:** unit for `fold` (chunks → final message); route handler test for 200 / 400.
+
+### T1.3 AI SDK adapter · M
+- **Files:** `registry/hiwar/adapters/ai-sdk/{to-hiwar.ts,use-hiwar-chat.ts}` + tests
+- **Depends on:** T1.1, T1.2
+- **Acceptance:** first, check `node_modules/ai/docs` and record the exact v7 names (tool states, approval API, edit, throttle) in ARCHITECTURE §4. `toHiwar` maps text, tool, source and file parts and drops the rest; `status` is `stopped` after `stop()`.
+- **Tests:** unit for `toHiwar` on every fixture; status mapping table.
+
+### T1.4 Markdown component · M
+- **Files:** `registry/hiwar/ui/markdown.tsx` + story + test
+- **Depends on:** T0.2 (go), T1.1
+- **Acceptance:** blocks get `dir` from Streamdown; code is LTR; `javascript:` links and remote images are removed; partial markdown doesn't flicker in the "mid-stream" story.
+- **Tests:** Testing Library: `dir` attributes per block for the 3 fixtures; sanitising cases.
+
+### T1.5 Thread and Message (text parts) · M
+- **Files:** `registry/hiwar/ui/{hiwar-provider,thread,message}.tsx` + stories + tests
+- **Depends on:** T1.4
+- **Acceptance:** user bubble on the end side, assistant as a document; stays pinned to the bottom unless the user scrolls up, then shows "Jump to latest"; stopped and error states render; one polite live region announces when a reply finishes.
+- **Tests:** Testing Library for states and live region text; scrolling is tested in T1.7 (Playwright).
+
+### T1.6 Composer, basic · M
+- **Files:** `registry/hiwar/ui/composer.tsx` + story + test
+- **Depends on:** T1.1
+- **Acceptance:** auto-grow; direction follows the typed text; Enter sends, Shift+Enter is a new line, IME composition never sends; Send ↔ Stop while streaming; disabled when empty.
+- **Tests:** Testing Library with `user-event` for keys, IME (`isComposing`) and states.
+
+### T1.7 Demo page and first e2e · S
+- **Files:** `app/[locale]/page.tsx`, `app/[locale]/layout.tsx`, `e2e/chat.spec.ts`
+- **Depends on:** T1.2–T1.6
+- **Acceptance:** `/ar` and `/en` work with a scenario picker; deployed preview on Vercel.
+- **Tests:** Playwright: send → streams → complete; stop mid-stream → "Stopped"; scroll-up stops auto-scroll; axe has no violations in `/ar` and `/en`.
+
+## M2 · Rich content
+
+### T2.1 Code block chrome · M
+- Header with language and Copy (localised), always-LTR body, lazy-loaded highlighting. **Tests:** Playwright clipboard check; Testing Library `dir="ltr"` inside an RTL message. Depends on T1.4.
+
+### T2.2 Bidi fixture suite and visual tests · M
+- Add the remaining fixtures (ARCHITECTURE §7); Playwright screenshot per fixture × direction; per-platform snapshot paths; committed Linux baselines gate CI; `pnpm visual:baseline` / `pnpm visual` for local comparison; a manual workflow to update Linux baselines (D10, WORKFLOW.md "Visual tests"). **Tests:** the screenshots themselves. Depends on T1.7.
+
+### T2.3 Citations · L
+- Source parts → remark plugin turns `[n]` into `CitationMarker` (only when source `n` exists, never in code) → `CitationPreview` popover on hover and focus, Escape to close; source list under the message. **Tests:** unit for the plugin (including `[1]` in code and a missing source); Testing Library for keyboard open/close; e2e on the citations fixture. Depends on T1.4, T1.3.
+
+### T2.4 Message actions · M
+- Copy (plain text), Retry (regenerate), with localised labels; Retry after stop and after error. **Tests:** Testing Library callbacks; e2e retry after a failed fixture. Depends on T1.5.
+
+## M3 · Agent UI
+
+### T3.1 ToolCallCard · M
+- All `ToolState`s from ARCHITECTURE §4; collapsible; LTR input and output; retry on error. **Tests:** Testing Library per state; story per state × direction. Depends on T1.3.
+
+### T3.2 ApprovalCard and approval flow · L
+- Card (pending / approved / rejected with reason); `approve` / `reject` in `useHiwarChat` via the AI SDK approval API with auto-continue; the replay route serves a continuation fixture after an approval. **Tests:** unit for the mapping; e2e approve path and reject path in both locales; focus moves to the result after a decision. Depends on T3.1.
+
+## M4 · Composer complete
+
+### T4.1 Edit and resend · M
+- Edit a user message → messages after it are dropped → resend. **Tests:** e2e; adapter unit. Depends on T1.6, T2.4.
+
+### T4.2 Attachments · L
+- Picker, paste, drag-and-drop; type and size validation (4 MB in the demo); image previews (object URLs revoked); chips with remove. **Tests:** Testing Library validation; Playwright file chooser and drop. Depends on T1.6.
+
+### T4.3 Mobile layout · M
+- Sticky composer, safe areas, 375 px Playwright project. **Tests:** e2e on the mobile project. Depends on T1.7.
+
+## M5 · Quality and ship
+
+### T5.1 Accessibility pass · M
+- Full keyboard path; visible focus; icon-button labels in both languages; focus after send / stop / approve; reduced motion; axe in 4 combinations fails CI. **Tests:** axe matrix spec; keyboard-only e2e. Depends on M3.
+
+### T5.2 Registry · M
+- `registry.json`, `shadcn build`; a CI job installs 3 items into a fresh scratch Next.js app and builds it. **Tests:** that CI job. Depends on M3.
+
+### T5.3 Ship · M
+- Deploy demo and Storybook; README (problem, how Hiwar differs from AI Elements and assistant-ui, architecture diagram, install, screenshots in both languages, numbers: test count, axe 0); 60-second video. **Tests:** link check in CI. Depends on T5.1, T5.2.
+
+---
+
+## First implementation task
+
+**T0.1 Project setup and CI.** All decisions it depends on (D4, D12, D13) are approved; it starts on your go-ahead. T0.2 (Streamdown spike) comes right after, because its go / no-go is the condition on D2 and decides how T1.4, T2.1 and T2.3 are built.

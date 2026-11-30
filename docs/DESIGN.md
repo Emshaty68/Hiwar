@@ -1,0 +1,94 @@
+# Hiwar design system (proposal v0.1)
+
+Status: **approved 2026-11-30** (D5–D8, D11) · Figma: https://www.figma.com/design/WyWHeUdDpB8ig6LJSa0VLA
+
+## What's in the Figma file (page "Hiwar v0.1")
+
+| Frame | Contents |
+|---|---|
+| **Foundations** | Principles, 19 colour tokens (light + dark), type ramp, spacing and radius |
+| **Icons** | 16 icon components (lucide-style, 20 px, 2 px stroke) |
+| **Components** | Component sets with `dir=ltr/rtl` variants: UserMessage, CodeBlock, CitationMarker, CitationPreview, ToolCallCard (running / done / failed), ApprovalCard (pending / approved / rejected), Composer (idle / streaming / attachments) |
+| **Screen · AR · RTL · Light** | *Ask Learn2UX*: mixed Arabic/English question, tool call, cited answer with the citation popover open, list, LTR code block, RTL table, message actions, composer |
+| **Screen · EN · LTR · Dark** | *Donatella Scout*: agent run with a finished tool call, an approved action, a running tool and the Stop state |
+
+> The Figma Starter plan allows only one variable mode, so Light and Dark are two variable collections with the same token names. The dark screen is bound to the Dark collection. In code this is one set of CSS variables with a `.dark` override.
+
+## Principles
+
+1. **Text first.** Assistant replies are documents, not bubbles: full width, Arabic line height 1.75. Only the user's message is a bubble, on the end side.
+2. **Direction per block, not per page.** Chrome follows the UI locale; each paragraph follows its own text; code is always LTR.
+3. **One accent.** Teal means action. Amber only when a person must decide. Red only for failure.
+4. **Every state is designed:** streaming, stopped, failed, awaiting approval, approved, rejected.
+5. **Logical properties only:** start/end, never left/right.
+
+## Tokens → shadcn CSS variables
+
+Hiwar's components are copied into apps that already use shadcn, so tokens map onto shadcn's variables. Only three are new.
+
+| Hiwar token | Light | Dark | CSS variable |
+|---|---|---|---|
+| bg/canvas | `#F7F5F1` | `#131312` | `--background` |
+| bg/surface | `#FFFFFF` | `#1C1B19` | `--card` |
+| bg/muted | `#F0EDE7` | `#262522` | `--muted` |
+| bg/code | `#F4F2ED` | `#0E0E0D` | `--code` **(new)** |
+| border/default | `#E4DFD6` | `#34322E` | `--border` |
+| border/strong | `#8F887C` | `#756E62` | `--input` (controls only: composer, outline buttons, inputs) |
+| text/primary | `#1B1A17` | `#F2EFEA` | `--foreground` |
+| text/secondary | `#5E584F` | `#A9A397` | `--muted-foreground` |
+| accent/default | `#0E6B63` | `#5BBDB2` | `--primary` |
+| accent/on | `#FFFFFF` | `#0A1F1C` | `--primary-foreground` |
+| accent/soft | `#E2F0EE` | `#1A3330` | `--accent` |
+| accent/text | `#0B5A53` | `#7FD0C6` | `--accent-foreground` |
+| warning/default · soft | `#9A5B07` · `#FCF1DF` | `#F2AE57` · `#37290F` | `--warning`, `--warning-soft` **(new)** |
+| danger/default · soft | `#B42318` · `#FCEBE8` | `#F4877C` · `#3B1D1A` | `--destructive`, `--destructive-soft` |
+| success/default · soft | `#1B7346` · `#E6F3EB` | `#6CCB95` · `#17301F` | `--success`, `--success-soft` **(new)** |
+
+## Contrast (validated 2026-11-30, D11)
+
+WCAG 2.2 AA: text ≥ 4.5:1; borders that identify a control ≥ 3:1 (SC 1.4.11). 23 colour pairs were computed in both themes.
+
+| Pair (fg on bg) | Light | Dark |
+|---|---|---|
+| text/primary on canvas · surface · muted | 15.98 · 17.40 · 14.89 | 16.21 · 15.01 · 13.36 |
+| text/secondary on canvas · surface · muted · code | 6.46 · 7.04 · 6.02 · 6.29 | 7.41 · 6.86 · 6.11 · 7.70 |
+| accent/on on accent/default (primary button) | 6.36 | 7.64 |
+| accent/text on accent/soft (citation marker) | 6.89 | 7.53 |
+| accent/default on accent/soft ("Running" chip) | 5.43 | 6.00 |
+| warning/default on warning/soft (approval) | **4.85** (lowest text pair) | 7.38 |
+| danger/default on danger/soft (error) | 5.69 | 6.25 |
+| success/default on success/soft ("Done" chip) | 5.12 | 7.18 |
+| border/strong on canvas · surface · muted | 3.22 · 3.51 · 3.01 | 3.69 · 3.41 · 3.04 |
+
+**Fixed during validation:** `border/strong` was `#CFC8BC` / `#4A4741` (1.66:1 / 1.86:1), too faint for the composer and outline buttons. Changed to `#8F887C` / `#756E62` in this doc and in Figma.
+**Deliberately below 3:1:** `border/default` (1.33 / 1.35) is only for decorative card edges and dividers, which SC 1.4.11 doesn't cover. Never use it as the only boundary of an interactive control.
+
+CI keeps this honest: axe colour-contrast runs on every page in all four direction × theme combinations (T5.1).
+
+## Type
+
+| Role | Size / line height | Weight |
+|---|---|---|
+| Title | 22 / 32 | 600 |
+| Body (Arabic) | 16 / 28 | 400 |
+| Body (English) | 15 / 24 | 400 |
+| Label | 13 / 20 | 500 |
+| Caption | 12 / 16 | 400 |
+| Code | 13 / 21 | 400, mono |
+
+Fonts (demo only; the kit reads `--font-sans` / `--font-mono`): **IBM Plex Sans** for Latin, **Noto Sans Arabic** for Arabic, **IBM Plex Mono** for code. Latin comes first in the font stack, so English words inside Arabic sentences use Plex. IBM Plex Sans Arabic would match Plex better, but Figma doesn't offer it, so design and code would drift (D6).
+
+## Spacing and shape
+
+Spacing 4 · 8 · 12 · 16 · 20 · 24 · 32. Radius sm 6 · md 10 · lg 14 · xl 20. Message column max 720 px; assistant text max ~68 characters per line.
+
+## Component behaviour notes (for implementation)
+
+- **UserMessage:** bubble on the end side; the bottom corner nearest the end is smaller (the "tail").
+- **CodeBlock:** content always LTR; header (language, Copy/نسخ) mirrors with the UI.
+- **CitationMarker:** inline `[n]`, focusable button; opens CitationPreview on hover *and* focus; Escape closes it.
+- **ToolCallCard:** collapsed by default once done; expands with Enter/Space; input and output are LTR code.
+- **ApprovalCard:** amber border only while pending; after a decision it locks and shows who decided and when; Reject asks for an optional reason.
+- **Composer:** Send becomes Stop while streaming; the attachment chip shows size and validation errors before sending; Enter sends, Shift+Enter adds a new line, and IME composition never sends.
+
+- **Sizes and units in Arabic:** `10 MB` after Arabic text renders as `MB 10`, because the bidi algorithm treats a number after Arabic letters as an Arabic number. Use `Intl.NumberFormat(locale, { style: 'unit', unit: 'megabyte' })` (→ `10 ميغابايت`) or wrap the value in `<bdi>`. The Figma composer was corrected for this.
