@@ -1,4 +1,5 @@
 import type { Decorator, Preview } from '@storybook/nextjs-vite';
+import { fontVariables } from '../app/fonts';
 import '../app/globals.css';
 
 type Dir = 'rtl' | 'ltr';
@@ -17,6 +18,7 @@ const withHiwarContext: Decorator = (Story, context) => {
   root.lang = locale;
   root.dir = dir;
   root.classList.toggle('dark', theme === 'dark');
+  root.classList.add(...fontVariables.split(' '));
 
   return (
     <div lang={locale} dir={dir} className="min-h-screen bg-background p-6 text-foreground">

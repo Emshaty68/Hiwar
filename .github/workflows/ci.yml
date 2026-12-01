@@ -31,7 +31,7 @@ jobs:
       - run: pnpm build-storybook
 
   e2e:
-    name: End-to-end (Playwright)
+    name: End-to-end (Playwright, app + Storybook)
     needs: checks
     runs-on: ubuntu-latest
     steps:
@@ -43,6 +43,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - run: pnpm build-storybook # the "storybook" Playwright project tests the built Storybook
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e
       - uses: actions/upload-artifact@v4
