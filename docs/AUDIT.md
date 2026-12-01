@@ -87,6 +87,8 @@ The direction is right: own message types, deterministic fixtures, direction per
 | **shadcn base `radix`, style `radix-nova`** | Radix gives `DirectionProvider` (M12); the colour theme is replaced in T0.4 |
 | **`vite` as a direct dev dependency** (T0.3) | `@storybook/nextjs-vite` declares Vite as a peer; with pnpm's strict layout it must be listed by us, pinned to the same 8.4.0 Vitest uses |
 | **esbuild install script denied** (T0.3, `pnpm-workspace.yaml`) | pnpm 12 blocks unapproved install scripts. esbuild's only verifies/downloads its binary, which pnpm already installs as `@esbuild/<os>-<arch>`; esbuild runs fine without it |
+| **Fixed a `shadcn init` bug** (T0.4) | It generated `--font-sans: var(--font-sans)`, which refers to itself, so the font was invalid and text fell back to the browser's serif. Now built from the `next/font` variables. |
+| **IBM Plex Sans Arabic is available through `next/font`** (T0.4) | Only Figma lacked it. D6 keeps Noto Sans Arabic so code matches the design; switching later is a one-line change in `app/fonts.ts`. |
 | **`tsconfck` deprecation + TypeScript 5 peer warning are back** (T0.3) | Pulled in by `vite-plugin-storybook-nextjs` → `vite-tsconfig-paths`, not by us; harmless, nothing to fix on our side |
 
 **Dropped from the plan:** nothing. **Not added on purpose:** monorepo tooling, Docker, a state library, an i18n library (two locales and ~40 strings don't need one), Chromatic.

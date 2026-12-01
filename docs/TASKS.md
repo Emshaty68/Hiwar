@@ -39,7 +39,7 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 - **Acceptance:** sample story renders in all 4 combinations; `storybook build` runs in CI.
 - **Tests:** CI build step.
 
-### T0.4 Tokens and fonts in CSS · S
+### T0.4 Tokens and fonts in CSS · S · ✅ done 2026-12-01 (token values, fonts and axe checked in 4 combinations)
 - **Objective:** Figma tokens become CSS variables (DESIGN.md mapping).
 - **Files:** `app/globals.css`, `app/fonts.ts` (`next/font`), `registry/hiwar/ui/tokens.stories.tsx`
 - **Depends on:** T0.1, T0.3, D5, D6
@@ -147,4 +147,4 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ## Next task
 
-T0.1, T0.2 and T0.3 are done. Next is **T0.4 (tokens and fonts)**, which completes M0.
+**M0 is complete** (T0.1–T0.4). Next is M1, the walking skeleton, starting with **T1.1: core types, direction and formatting**.

@@ -17,7 +17,7 @@ An Arabic-first kit of React components for AI chat interfaces: streaming answer
 | `pnpm lint` | ESLint, including the folder-boundary rules |
 | `pnpm typecheck` | Generates Next.js route types, then runs `tsc` |
 | `pnpm test` | Unit and component tests (Vitest + Testing Library) |
-| `pnpm e2e` | Builds the app and runs Playwright (first time: `pnpm exec playwright install chromium`) |
+| `pnpm e2e` | Builds the app and Storybook, then runs Playwright: app tests plus token/contrast checks on Storybook (first time: `pnpm exec playwright install chromium`) |
 | `pnpm build` | Production build |
 | `pnpm storybook` | Component workbench at http://localhost:6006, with Locale, Direction and Theme in the toolbar |
 | `pnpm build-storybook` | Static Storybook build (runs in CI) |

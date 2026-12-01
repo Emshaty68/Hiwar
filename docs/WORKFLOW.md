@@ -27,6 +27,7 @@ A GitHub Project with four columns: **Todo · In progress · In review · Done**
 | Component | Vitest + Testing Library (jsdom) | States, callbacks, keyboard, ARIA, `dir` attributes | Scrolling, visual bidi |
 | End-to-end | Playwright | Real streaming through `useChat`, stop / retry / approve, scrolling, clipboard, files | Logic already unit-tested |
 | Accessibility | `@axe-core/playwright` | Every page in `ar`/`en` × light/dark | Text order, meaning |
+| Component checks | Playwright project `storybook` (`e2e/storybook/`) against the built Storybook, served by `vite preview` | Token values, fonts, axe on component stories in all 4 direction × theme combinations | Behaviour that needs the real chat flow |
 | Visual | Playwright `toHaveScreenshot` | Each bidi fixture × direction (CI Linux baselines only) | Running locally on Windows |
 | Workbench | Storybook + addon-a11y | Building and reviewing components in isolation | Gating CI (only `storybook build` runs) |
 
@@ -59,7 +60,7 @@ No Docker. If Windows and Linux ever disagree in a way that matters, the officia
 on: pull_request, push to main
 jobs:
   checks:  pnpm install --frozen-lockfile → lint → typecheck → test (Vitest) → next build → storybook build
-  e2e:     needs checks → playwright install chromium → e2e (+ axe), upload report on failure
+  e2e:     needs checks → build app + Storybook → playwright install chromium → e2e (projects "app" and "storybook", + axe), upload report on failure
   visual:  needs checks → screenshot tests (Linux), upload diffs on failure      ← from T2.2
   update-visual-baselines (manual): run with --update-snapshots, commit linux baselines to the branch
   registry: needs checks → shadcn build → install into scratch app → build   ← from T5.2

@@ -24,7 +24,7 @@ Status: **approved 2026-11-30** (D5–D8, D11) · Figma: https://www.figma.com/d
 
 ## Tokens → shadcn CSS variables
 
-Hiwar's components are copied into apps that already use shadcn, so tokens map onto shadcn's variables. Only three are new.
+Hiwar's components are copied into apps that already use shadcn, so tokens map onto shadcn's variables. The new ones are `--code`, `--code-foreground`, `--warning`, `--warning-soft`, `--success`, `--success-soft` and `--destructive-soft`. Implemented in `app/globals.css` (T0.4); `e2e/storybook/tokens.spec.ts` checks every value below against the computed CSS in both themes.
 
 | Hiwar token | Light | Dark | CSS variable |
 |---|---|---|---|
@@ -32,6 +32,7 @@ Hiwar's components are copied into apps that already use shadcn, so tokens map o
 | bg/surface | `#FFFFFF` | `#1C1B19` | `--card` |
 | bg/muted | `#F0EDE7` | `#262522` | `--muted` |
 | bg/code | `#F4F2ED` | `#0E0E0D` | `--code` **(new)** |
+| text/code | `#2A2722` | `#E6E1D8` | `--code-foreground` **(new)** |
 | border/default | `#E4DFD6` | `#34322E` | `--border` |
 | border/strong | `#8F887C` | `#756E62` | `--input` (controls only: composer, outline buttons, inputs) |
 | text/primary | `#1B1A17` | `#F2EFEA` | `--foreground` |
@@ -80,7 +81,16 @@ Fonts (demo only; the kit reads `--font-sans` / `--font-mono`): **IBM Plex Sans*
 
 ## Spacing and shape
 
-Spacing 4 · 8 · 12 · 16 · 20 · 24 · 32. Radius sm 6 · md 10 · lg 14 · xl 20. Message column max 720 px; assistant text max ~68 characters per line.
+Spacing 4 · 8 · 12 · 16 · 20 · 24 · 32 (Tailwind's default 4 px scale: `1 · 2 · 3 · 4 · 5 · 6 · 8`). Message column max 720 px; assistant text max ~68 characters per line.
+
+| Radius token | px | Tailwind class |
+|---|---|---|
+| sm | 6 | `rounded-sm` |
+| md | 10 | `rounded-lg` (= `--radius`, shadcn's default for buttons) |
+| lg | 14 | `rounded-xl` |
+| xl | 20 | `rounded-2xl` |
+
+Fonts load through `next/font` in `app/fonts.ts`; `--font-sans` is Plex Sans → Noto Sans Arabic → system, `--font-mono` is Plex Mono → Noto Sans Arabic → monospace. Arabic text gets `line-height: 1.75` through `:lang(ar)`.
 
 ## Component behaviour notes (for implementation)
 
