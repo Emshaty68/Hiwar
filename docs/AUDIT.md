@@ -89,6 +89,7 @@ The direction is right: own message types, deterministic fixtures, direction per
 | **esbuild install script denied** (T0.3, `pnpm-workspace.yaml`) | pnpm 12 blocks unapproved install scripts. esbuild's only verifies/downloads its binary, which pnpm already installs as `@esbuild/<os>-<arch>`; esbuild runs fine without it |
 | **Fixed a `shadcn init` bug** (T0.4) | It generated `--font-sans: var(--font-sans)`, which refers to itself, so the font was invalid and text fell back to the browser's serif. Now built from the `next/font` variables. |
 | **IBM Plex Sans Arabic is available through `next/font`** (T0.4) | Only Figma lacked it. D6 keeps Noto Sans Arabic so code matches the design; switching later is a one-line change in `app/fonts.ts`. |
+| **`ai@7.0.185`, not 7.0.186** (T1.2) | pnpm 12's default minimum release age refuses packages published in the last day. Asking for the brand-new 7.0.186 made pnpm write `minimumReleaseAgeExclude` entries for it and `@ai-sdk/gateway`, silently switching the protection off. Removed them and pinned the newest version old enough. Rule in `pnpm-workspace.yaml`: never add exclusions to get a new version. |
 | **`tsconfck` deprecation + TypeScript 5 peer warning are back** (T0.3) | Pulled in by `vite-plugin-storybook-nextjs` → `vite-tsconfig-paths`, not by us; harmless, nothing to fix on our side |
 
 **Dropped from the plan:** nothing. **Not added on purpose:** monorepo tooling, Docker, a state library, an i18n library (two locales and ~40 strings don't need one), Chromatic.
