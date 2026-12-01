@@ -50,7 +50,7 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 **Exit criteria:** pick the "Arabic basic" scenario in the deployed demo → the reply streams → press Stop → the message shows "Stopped" and Retry. CI is green.
 
-### T1.1 Core types, direction, formatting · M
+### T1.1 Core types, direction, formatting · M · ✅ done 2026-12-01 (48 core tests + 14 parity tests with Streamdown)
 - **Files:** `registry/hiwar/core/{types,direction,format,strings}.ts` + tests
 - **Depends on:** T0.1
 - **Acceptance:** types match ARCHITECTURE §4 (including the shared `HiwarChat` interface from §6); `detectDirection` uses the majority of strong characters and ignores code spans and URLs; `formatNumber('ar', 1234)` gives Latin digits by default and Arabic-Indic digits with `numberingSystem: 'arab'` (D7); `formatFileSize('ar', 10_000_000)` uses the localised unit, never a raw `MB`.
@@ -147,4 +147,4 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ## Next task
 
-**M0 is complete** (T0.1–T0.4). Next is M1, the walking skeleton, starting with **T1.1: core types, direction and formatting**.
+**M0 is complete** (T0.1–T0.4) and **T1.1** is done. Next is **T1.2: fixtures and the replay route**.

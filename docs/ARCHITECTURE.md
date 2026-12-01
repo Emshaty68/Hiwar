@@ -68,7 +68,14 @@ Enforced with ESLint `no-restricted-imports` per folder. It costs one config blo
 
 The components only ever see `HiwarMessage[]` plus callbacks. You can render them from a fixture, a test, Storybook, or a different backend without touching the AI SDK.
 
-## 4. Message model (draft)
+## 4. Message model
+
+**Source of truth: [`registry/hiwar/core/types.ts`](../registry/hiwar/core/types.ts)** (T1.1). The sketch below shows the shape; the code also exports each part type (`HiwarTextPart`, `HiwarToolPart`, …), `Locale`, `NumberingSystem` and the shared `HiwarChat` interface from §6.
+
+Also in `core/` since T1.1:
+- `direction.ts`: `detectDirection(text, fallback)`. Majority of letters, ties go to the first letter; code, URLs, link targets, e-mails and HTML tags are ignored. `tests/direction-parity.test.ts` checks it agrees with Streamdown on plain prose.
+- `format.ts`: `formatNumber`, `formatFileSize` (Arabic always long unit names: the short ones are "م.ب"; English short except bytes), `pluralCategory`, `localeTag` (always pins `-u-nu-latn` or `-u-nu-arab`: plain `ar-EG`/`ar-SA` default to Arabic-Indic digits).
+- `strings.ts`: `createStrings(locale, { numberingSystem, overrides })` → all UI strings, with plural-aware counts.
 
 ```ts
 export type Dir = 'ltr' | 'rtl';
