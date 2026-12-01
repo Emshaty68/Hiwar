@@ -5,3 +5,6 @@
 #   which pnpm already installs as the platform package (@esbuild/<os>-<arch>). Checked in T0.3.
 allowBuilds:
   esbuild: false
+#
+# pnpm's minimum release age (default) refuses packages published too recently. Don't add
+# `minimumReleaseAgeExclude` entries to get a brand-new version: pin one that is old enough. (T1.2)

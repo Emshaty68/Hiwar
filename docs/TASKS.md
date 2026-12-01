@@ -56,7 +56,7 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 - **Acceptance:** types match ARCHITECTURE §4 (including the shared `HiwarChat` interface from §6); `detectDirection` uses the majority of strong characters and ignores code spans and URLs; `formatNumber('ar', 1234)` gives Latin digits by default and Arabic-Indic digits with `numberingSystem: 'arab'` (D7); `formatFileSize('ar', 10_000_000)` uses the localised unit, never a raw `MB`.
 - **Tests:** table tests: ≥ 15 direction cases, Arabic plurals for 0, 1, 2, 3, 11, 100, both numbering systems, file sizes in `ar` and `en`.
 
-### T1.2 Fixtures and replay route · M
+### T1.2 Fixtures and replay route · M · ✅ done 2026-12-01 (25 tests; checked with curl against the production server)
 - **Files:** `fixtures/types.ts`, `fixtures/{ar-basic,en-basic,ar-code}.ts`, `fixtures/fold.ts`, `app/api/chat/route.ts`
 - **Depends on:** T1.1
 - **Acceptance:** `POST /api/chat?scenario=ar-basic` returns a UI message stream, identical every time; unknown scenario → 400; a `delay` param for slow streams.
@@ -147,4 +147,4 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ## Next task
 
-**M0 is complete** (T0.1–T0.4) and **T1.1** is done. Next is **T1.2: fixtures and the replay route**.
+**M0 is complete** (T0.1–T0.4); **T1.1** and **T1.2** are done. Next is **T1.3: the AI SDK adapter** (`toHiwar` + `useHiwarChat`).

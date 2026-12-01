@@ -189,8 +189,11 @@ export interface HiwarChat {
 
 A fixture is one scripted reply, stored as AI SDK UI message stream chunks (`fixtures/*.ts`), plus metadata (name, locale, what it tests).
 
-- **Demo / e2e:** `/api/chat?scenario=<name>` replays the chunks as SSE with a small delay per chunk, so the real `useChat` → adapter → UI path is exercised.
-- **Stories / unit tests:** the same chunks are folded into a final `HiwarMessage` (and into partial snapshots for "mid-stream" stories).
+- **Demo / e2e:** `POST /api/chat?scenario=<id>&delay=<ms>` (`app/api/chat/route.ts`) replays the chunks with the AI SDK's `simulateReadableStream` + `createUIMessageStreamResponse`, so the real `useChat` → adapter → UI path is exercised. `delay` is 0–2000 ms (default 0); unknown scenario or bad delay → 400 with the list of scenarios. The request body is ignored until T3.2.
+- **Stories / unit tests:** `fixtures/fold.ts` folds the same chunks with the AI SDK's `readUIMessageStream` into the final `UIMessage`; `fold(chunks, { upTo: n })` gives a mid-stream snapshot. The adapter (T1.3) turns that into a `HiwarMessage`.
+- **Building fixtures:** `fixtures/build.ts` `textReplyChunks()` produces the protocol sequence (start → start-step → text-start → text-delta… → text-end → finish-step → finish) with fixed-size deltas, split by code point.
+
+Built in T1.2: `ar-basic`, `en-basic`, `ar-code`.
 
 The v1 fixtures are: pure Arabic · pure English · mixed line starting with Latin · Arabic + code block · RTL table · nested list · tool call (done) · tool call (error) · approval · citations · error mid-stream · unclosed code fence.
 
