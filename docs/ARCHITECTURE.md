@@ -111,17 +111,32 @@ export interface Approval {
 
 Deliberately left out of v1: reasoning parts, custom `data-*` parts, per-message metadata. The adapter drops unknown parts and, in development, logs them.
 
-**Mapping from AI SDK tool states** (exact names checked in T1.3 against the installed docs):
+**Mapping from AI SDK tool states.** Verified in T1.3 against `node_modules/ai/docs` and the typings of `ai@7.0.185` / `@ai-sdk/react@4.0.190`; implemented in `adapters/ai-sdk/to-hiwar.ts`. Tool parts are typed `tool-<name>` (static) or `dynamic-tool` with `toolName`.
 
 | AI SDK `part.state` | Hiwar `ToolState` | Card shown |
 |---|---|---|
 | `input-streaming` | `input-streaming` | ToolCallCard · running |
 | `input-available` | `running` | ToolCallCard · running |
-| `approval-requested` | `awaiting-approval` | ApprovalCard · pending |
-| `approval-responded` (approved) | `running` | ApprovalCard · approved + ToolCallCard · running |
+| `approval-requested` | `awaiting-approval` | ApprovalCard · pending (shows `approval.requestReason`) |
+| `approval-responded`, `approved: true` | `running` | ApprovalCard · approved + ToolCallCard · running |
+| `approval-responded`, `approved: false` | `denied` | ApprovalCard · rejected (until the server sends `output-denied`) |
 | `output-denied` | `denied` | ApprovalCard · rejected |
 | `output-available` | `done` | ToolCallCard · done |
 | `output-error` | `error` | ToolCallCard · failed |
+
+`part.approval` is `{ id, approved?, reason?, requestReason?, isAutomatic? }` → Hiwar `Approval { id, requestReason?, decision?, reason? }`.
+
+**`useChat` names used by `useHiwarChat`** (v7; several changed since v5):
+
+| Need | v7 API |
+|---|---|
+| Throttle re-renders while streaming | `throttle` (ms). Not `experimental_throttle`. Hiwar default 50. |
+| Know a reply was stopped | `onFinish({ message, isAbort })` → message status `stopped`; retry and edit forget it for the replies they replace |
+| Retry | `regenerate({ messageId? })` |
+| Edit a user message | `sendMessage({ text, messageId })` replaces it and regenerates |
+| Approve / reject | `addToolApprovalResponse({ id, approved, reason? })` |
+| Continue after a decision | `sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses` |
+| Chat status | `'submitted' \| 'streaming' \| 'ready' \| 'error'` → `HiwarChat.status` `streaming` / `idle` / `error` |
 
 ## 5. Direction and language
 

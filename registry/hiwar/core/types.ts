@@ -24,7 +24,10 @@ export type ToolState = 'input-streaming' | 'running' | 'awaiting-approval' | 'd
 
 export interface Approval {
   id: string;
+  /** Why the action needs a person, as sent by the server (shown on the ApprovalCard). */
+  requestReason?: string;
   decision?: 'approved' | 'rejected';
+  /** The person's reason, e.g. for rejecting. */
   reason?: string;
   /** ISO 8601 timestamp of the decision. */
   decidedAt?: string;

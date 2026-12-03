@@ -1,0 +1,142 @@
+import type { ChatStatus, UIMessage } from 'ai';
+import type { Approval, HiwarMessage, HiwarPart, HiwarStatus, ToolState } from '../../core/types';
+
+/**
+ * AI SDK v7 `UIMessage[]` → Hiwar's `HiwarMessage[]` (docs/ARCHITECTURE.md §3–4).
+ * Pure function, so the whole mapping is unit-testable without React or a network.
+ *
+ * Names verified against node_modules/ai/docs and the typings (ai@7.0.185):
+ * tool parts are `tool-<name>` or `dynamic-tool`; states input-streaming, input-available,
+ * approval-requested, approval-responded, output-available, output-error, output-denied.
+ */
+export interface ToHiwarOptions {
+  /** `useChat().status`. */
+  status: ChatStatus;
+  /** `useChat().error`, shown on the last assistant message when status is `error`. */
+  error?: Error;
+  /** Assistant messages the user stopped (from `onFinish({ isAbort })`). */
+  stoppedIds?: ReadonlySet<string>;
+}
+
+/** Parts Hiwar intentionally doesn't render in v1 (ARCHITECTURE.md §4). */
+const IGNORED_PART_TYPES = new Set(['step-start', 'reasoning', 'reasoning-file', 'custom']);
+
+export function toHiwar(messages: readonly UIMessage[], options: ToHiwarOptions): HiwarMessage[] {
+  const { status, error, stoppedIds } = options;
+  const last = messages.at(-1);
+  const result: HiwarMessage[] = [];
+
+  for (const message of messages) {
+    if (message.role === 'system') continue;
+
+    const isLast = message === last;
+    let messageStatus: HiwarStatus = 'complete';
+    if (message.role === 'assistant') {
+      if (stoppedIds?.has(message.id)) messageStatus = 'stopped';
+      else if (isLast && (status === 'streaming' || status === 'submitted')) messageStatus = 'streaming';
+      else if (isLast && status === 'error') messageStatus = 'error';
+    }
+
+    result.push({
+      id: message.id,
+      role: message.role,
+      status: messageStatus,
+      parts: toParts(message),
+      ...(messageStatus === 'error' && {
+        error: { message: error?.message ?? 'Unknown error', retryable: true },
+      }),
+    });
+  }
+  return result;
+}
+
+function toParts(message: UIMessage): HiwarPart[] {
+  const parts: HiwarPart[] = [];
+  let sourceIndex = 0;
+  let fileIndex = 0;
+
+  for (const part of message.parts) {
+    if (part.type === 'text') {
+      parts.push({ type: 'text', text: part.text });
+    } else if (part.type === 'source-url') {
+      sourceIndex++;
+      parts.push({ type: 'source', index: sourceIndex, id: part.sourceId, title: part.title ?? part.url, url: part.url });
+    } else if (part.type === 'source-document') {
+      sourceIndex++;
+      parts.push({ type: 'source', index: sourceIndex, id: part.sourceId, title: part.title });
+    } else if (part.type === 'file') {
+      parts.push({
+        type: 'file',
+        id: `${message.id}-file-${fileIndex++}`,
+        name: part.filename ?? 'file',
+        mediaType: part.mediaType,
+        url: part.url,
+      });
+    } else if (part.type === 'dynamic-tool' || part.type.startsWith('tool-')) {
+      parts.push(toToolPart(part as ToolLikePart));
+    } else if (!IGNORED_PART_TYPES.has(part.type) && !part.type.startsWith('data-')) {
+      if (process.env.NODE_ENV === 'development') {
+        console.debug(`[hiwar] toHiwar: dropped unknown part type "${part.type}"`);
+      }
+    }
+  }
+  return parts;
+}
+
+/** The fields Hiwar reads from both `tool-<name>` and `dynamic-tool` parts. */
+interface ToolLikePart {
+  type: string;
+  toolName?: string;
+  toolCallId: string;
+  state: string;
+  input?: unknown;
+  output?: unknown;
+  errorText?: string;
+  approval?: { id: string; approved?: boolean; reason?: string; requestReason?: string };
+}
+
+function toToolPart(part: ToolLikePart): HiwarPart {
+  const name = part.type === 'dynamic-tool' ? (part.toolName ?? 'tool') : part.type.slice('tool-'.length);
+  const approval = part.approval ? toApproval(part.approval) : undefined;
+  return {
+    type: 'tool',
+    id: part.toolCallId,
+    name,
+    state: toToolState(part.state, part.approval?.approved),
+    ...(part.input !== undefined && { input: part.input }),
+    ...(part.output !== undefined && { output: part.output }),
+    ...(part.errorText !== undefined && { errorText: part.errorText }),
+    ...(approval && { approval }),
+  };
+}
+
+function toToolState(state: string, approved: boolean | undefined): ToolState {
+  switch (state) {
+    case 'input-streaming':
+      return 'input-streaming';
+    case 'input-available':
+      return 'running';
+    case 'approval-requested':
+      return 'awaiting-approval';
+    case 'approval-responded':
+      // Approved → the tool runs next; rejected → shown as denied until the server confirms.
+      return approved ? 'running' : 'denied';
+    case 'output-available':
+      return 'done';
+    case 'output-error':
+      return 'error';
+    case 'output-denied':
+      return 'denied';
+    default:
+      return 'running';
+  }
+}
+
+function toApproval(a: NonNullable<ToolLikePart['approval']>): Approval {
+  return {
+    id: a.id,
+    ...(a.requestReason !== undefined && { requestReason: a.requestReason }),
+    ...(a.approved !== undefined && { decision: a.approved ? 'approved' : 'rejected' }),
+    ...(a.reason !== undefined && { reason: a.reason }),
+  };
+}

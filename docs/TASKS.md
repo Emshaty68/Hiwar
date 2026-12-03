@@ -62,7 +62,7 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 - **Acceptance:** `POST /api/chat?scenario=ar-basic` returns a UI message stream, identical every time; unknown scenario → 400; a `delay` param for slow streams.
 - **Tests:** unit for `fold` (chunks → final message); route handler test for 200 / 400.
 
-### T1.3 AI SDK adapter · M
+### T1.3 AI SDK adapter · M · ✅ done 2026-12-03 (25 toHiwar + 9 hook tests against the real useChat; v7 names in ARCHITECTURE §4)
 - **Files:** `registry/hiwar/adapters/ai-sdk/{to-hiwar.ts,use-hiwar-chat.ts}` + tests
 - **Depends on:** T1.1, T1.2
 - **Acceptance:** first, check `node_modules/ai/docs` and record the exact v7 names (tool states, approval API, edit, throttle) in ARCHITECTURE §4. `toHiwar` maps text, tool, source and file parts and drops the rest; `status` is `stopped` after `stop()`.
@@ -147,4 +147,4 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ## Next task
 
-**M0 is complete** (T0.1–T0.4); **T1.1** and **T1.2** are done. Next is **T1.3: the AI SDK adapter** (`toHiwar` + `useHiwarChat`).
+**M0 is complete** (T0.1–T0.4); **T1.1–T1.3** are done. Next is **T1.4: the Markdown component** (Streamdown with spike conditions A1, A2, A4, A5).
