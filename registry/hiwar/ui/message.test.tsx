@@ -1,0 +1,92 @@
+import { render, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { describe, expect, it } from 'vitest';
+import type { Dir, HiwarMessage, HiwarStatus, Locale } from '../core/types';
+import { HiwarProvider } from './hiwar-provider';
+import { Message } from './message';
+
+const user = (text: string): HiwarMessage => ({
+  id: 'u1',
+  role: 'user',
+  status: 'complete',
+  parts: [{ type: 'text', text }],
+});
+
+const reply = (status: HiwarStatus, text?: string): HiwarMessage => ({
+  id: 'a1',
+  role: 'assistant',
+  status,
+  parts: text === undefined ? [] : [{ type: 'text', text }],
+  ...(status === 'error' && { error: { message: 'Failed to fetch', retryable: true } }),
+});
+
+const renderIn = (locale: Locale, ui: ReactElement, dir?: Dir) =>
+  render(
+    <HiwarProvider locale={locale} dir={dir}>
+      {ui}
+    </HiwarProvider>,
+  );
+
+const statusLine = (container: HTMLElement) => container.querySelector('[data-hiwar="status"]')?.textContent ?? null;
+
+describe('Message · user', () => {
+  it.each([
+    ['Arabic with a Latin first word, in an English UI', 'en', 'useEffect: اشرح لي دالة التنظيف في React 19', 'rtl'],
+    ['English in an Arabic UI', 'ar', 'How does the cleanup work?', 'ltr'],
+    ['no letters at all: the UI direction', 'ar', '123 👍', 'rtl'],
+  ] as const)('takes the direction of its own text: %s', (_, locale, text, dir) => {
+    renderIn(locale, <Message message={user(text)} />);
+    expect(screen.getByText(text).getAttribute('dir')).toBe(dir);
+  });
+
+  it('keeps line breaks, and tells screen readers who wrote it', () => {
+    const { container } = renderIn('en', <Message message={user('first line\nsecond line')} />);
+    expect(container.querySelector('p')?.textContent).toBe('first line\nsecond line');
+    expect(screen.getByText('You:')).toHaveClass('sr-only');
+  });
+});
+
+describe('Message · assistant', () => {
+  it.each([
+    ['ar', undefined, 'المساعد'],
+    ['en', undefined, 'Assistant'],
+    ['en', 'Scout', 'Scout'],
+  ] as const)('%s shows the name %s → %s above the reply', (locale, name, shown) => {
+    renderIn(locale, <Message message={reply('complete', 'Hi.')} assistantName={name} />);
+    expect(screen.getByText(shown)).toBeInTheDocument();
+  });
+
+  it('renders the reply as markdown', () => {
+    const { container } = renderIn('ar', <Message message={reply('complete', 'نص **مهم** هنا.')} />);
+    // Streamdown renders bold as a span, not <strong>.
+    expect(container.querySelector('[data-streamdown="strong"]')?.textContent).toBe('مهم');
+    expect(container.textContent).not.toContain('**');
+  });
+
+  it.each([
+    // [status, text, Arabic status line, English status line]
+    ['streaming', undefined, 'جارٍ كتابة الرد…', 'Writing a reply…'],
+    ['streaming', 'بداية الرد', null, null],
+    ['complete', 'الرد كاملًا.', null, null],
+    ['stopped', undefined, 'توقف الرد', 'Reply stopped'],
+    ['stopped', 'رد لم يكتمل', 'توقف الرد', 'Reply stopped'],
+    ['error', undefined, 'حدث خطأ أثناء الرد.', 'Something went wrong with this reply.'],
+    ['error', 'رد لم يكتمل', 'حدث خطأ أثناء الرد.', 'Something went wrong with this reply.'],
+  ] as const)('status %s with text %j shows the status line %j', (status, text, arLine, enLine) => {
+    for (const [locale, line] of [
+      ['ar', arLine],
+      ['en', enLine],
+    ] as const) {
+      const { container, unmount } = renderIn(locale, <Message message={reply(status, text)} />);
+      expect(container.querySelector('[data-hiwar="message"]')?.getAttribute('data-status')).toBe(status);
+      expect(statusLine(container)).toBe(line);
+      if (text) expect(screen.getByText(text)).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it('never shows the raw error text, which may be technical or in another language', () => {
+    renderIn('ar', <Message message={reply('error')} />);
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+  });
+});

@@ -13,11 +13,13 @@ hiwar/
 │  │  ├─ types.ts             HiwarMessage, HiwarPart, statuses
 │  │  ├─ direction.ts         detectDirection / strongDirection: majority of strong chars, ignores code/URLs
 │  │  ├─ format.ts            Intl helpers: numbers (Latin digits by default), dates, file sizes, plurals
+│  │  ├─ first-sentence.ts    a reply's first sentence as plain text, announced when it ends (AUDIT M11)
 │  │  └─ strings.ts           UI strings for ar / en
 │  ├─ ui/                     ← React components; props in, callbacks out; no AI SDK import
 │  │  ├─ hiwar-provider.tsx   locale, dir, strings, Radix DirectionProvider
-│  │  ├─ thread.tsx           scroll container (use-stick-to-bottom), empty state, live region
-│  │  ├─ message.tsx          renders parts by type; status line (stopped / error)
+│  │  ├─ thread.tsx           scroll container (use-stick-to-bottom), Jump to latest, empty state, live region
+│  │  ├─ message.tsx          user bubble or assistant document; status line (waiting / stopped / error);
+│  │  │                       memoised by content, so only the streaming message re-renders (AUDIT M8)
 │  │  ├─ message-actions.tsx  copy, retry, edit
 │  │  ├─ markdown.tsx         Streamdown wrapper: dir="auto" + per-element dir plugin, code plugin config,
 │  │  │                       citation plugin, image placeholder, accessible link dialog, translations
@@ -78,6 +80,7 @@ Also in `core/` since T1.1:
 - `direction.ts`: `detectDirection(text, fallback)`. Majority of letters, ties go to the first letter; code, URLs, link targets, e-mails and HTML tags are ignored. `tests/direction-parity.test.ts` checks it agrees with Streamdown on plain prose.
 - `format.ts`: `formatNumber`, `formatFileSize` (Arabic always long unit names: the short ones are "م.ب"; English short except bytes), `pluralCategory`, `localeTag` (always pins `-u-nu-latn` or `-u-nu-arab`: plain `ar-EG`/`ar-SA` default to Arabic-Indic digits).
 - `strings.ts`: `createStrings(locale, { numberingSystem, overrides })` → all UI strings, with plural-aware counts.
+- `first-sentence.ts` (T1.5): `firstSentence(markdown, locale)`, the first sentence as plain text (markup, code blocks and tables left out), which the Thread's live region announces with "Reply finished".
 
 ```ts
 export type Dir = 'ltr' | 'rtl';
@@ -133,19 +136,22 @@ Deliberately left out of v1: reasoning parts, custom `data-*` parts, per-message
 | Need | v7 API |
 |---|---|
 | Throttle re-renders while streaming | `throttle` (ms). Not `experimental_throttle`. Hiwar default 50. |
-| Know a reply was stopped | `onFinish({ message, isAbort })` → message status `stopped`; retry and edit forget it for the replies they replace |
+| Know a reply was stopped | `onFinish({ message, messages, isAbort })` → message status `stopped`. Stopped before its first chunk, `message` isn't in `messages`: the hook records the question it answers instead. Retry and edit forget both for the replies they replace |
 | Retry | `regenerate({ messageId? })` |
 | Edit a user message | `sendMessage({ text, messageId })` replaces it and regenerates |
 | Approve / reject | `addToolApprovalResponse({ id, approved, reason? })` |
 | Continue after a decision | `sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses` |
 | Chat status | `'submitted' \| 'streaming' \| 'ready' \| 'error'` → `HiwarChat.status` `streaming` / `idle` / `error` |
 
+**Replies with nothing to show yet (T1.5).** `useChat` adds a reply's message only with its first chunk. So that every state has a message to show on, `toHiwar` adds an empty assistant message (id `<question id>-reply`, no parts) after the last question while the first chunk is awaited (`streaming`) or when the request failed before any reply (`error`), and after any question whose reply was stopped before it began (`stopped`). `retry(id)` on one of these retries the question it answers. The contract is written on `HiwarChat.messages` in `core/types.ts`, so the SSE adapter (§6) must keep it too.
+
 ## 5. Direction and language
 
 | Layer | Who decides | How |
 |---|---|---|
 | Page (`<html lang dir>`) | The app | From the route locale (`/ar`, `/en`) |
-| Hiwar chrome (buttons, labels, layout) | `HiwarProvider` | `locale` + `dir` props; logical CSS only (`ms-*`, `pe-*`, `start-*`, `text-start`) |
+| Hiwar chrome (buttons, labels, layout) | `HiwarProvider` | `locale` + `dir` props; logical CSS only (`ms-*`, `pe-*`, `start-*`, `text-start`). `Thread` puts `dir` and `lang` on its own root, so it is right inside a page of the other direction |
+| User messages | `detectDirection` per paragraph | The bubble stays on the end side of the UI; its text takes its own direction (`useEffect: اشرح…` is RTL even in an English UI) |
 | Markdown blocks | Streamdown `dir="auto"` + `rehype-dir.ts` | Per paragraph, list item, heading and quote, by the majority of strong characters; code excluded. Streamdown alone does this only per top-level block while streaming (spike Q2). |
 | Tables | One direction per table (`rehype-dir.ts`) | Cells get no `dir` of their own, so every column aligns to the table's start. Cell text whose direction differs from the table's is wrapped in an isolating `<span dir>`. (Spike A2 proposed `unicode-bidi: plaintext` on cells; in Chromium that aligns each cell to its own direction, so T1.4 uses spans.) |
 | Code (blocks and inline) | Fixed | Always LTR, isolated. Code blocks are LTR **including their header** (D14). |

@@ -1,13 +1,14 @@
 import type { Decorator, Preview } from '@storybook/nextjs-vite';
 import { fontVariables } from '../app/fonts';
+import { HiwarProvider } from '../registry/hiwar/ui/hiwar-provider';
 import '../app/globals.css';
 
 type Dir = 'rtl' | 'ltr';
 
 /**
  * Applies the toolbar's locale, direction and theme to the whole preview document,
- * not just a wrapper, so portals (popovers, dialogs) and the `.dark` variant see them too.
- * HiwarProvider (T1.5) will be added here once it exists.
+ * not just a wrapper, so portals (popovers, dialogs) and the `.dark` variant see them too,
+ * and gives every story a HiwarProvider with the same locale and direction.
  */
 const withHiwarContext: Decorator = (Story, context) => {
   const locale = context.globals.locale as 'ar' | 'en';
@@ -21,9 +22,11 @@ const withHiwarContext: Decorator = (Story, context) => {
   root.classList.add(...fontVariables.split(' '));
 
   return (
-    <div lang={locale} dir={dir} className="min-h-screen bg-background p-6 text-foreground">
-      <Story />
-    </div>
+    <HiwarProvider locale={locale} dir={dir}>
+      <div lang={locale} dir={dir} className="min-h-screen bg-background p-6 text-foreground">
+        <Story />
+      </div>
+    </HiwarProvider>
   );
 };
 

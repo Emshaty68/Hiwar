@@ -50,9 +50,14 @@ describe('toHiwar · message status', () => {
     expect(out.filter((m) => m.role === 'user').every((m) => m.status === 'complete')).toBe(true);
   });
 
-  it('only "streaming" the last message when it is an assistant message', () => {
+  it('never marks an earlier reply "streaming" while the next one waits for its first chunk', () => {
     const out = toHiwar([user('u1', 'q1'), earlier, user('u2', 'q2')], { status: 'submitted' });
-    expect(out.map((m) => m.status)).toEqual(['complete', 'complete', 'complete']);
+    expect(out.map((m) => [m.id, m.status])).toEqual([
+      ['u1', 'complete'],
+      ['a1', 'complete'],
+      ['u2', 'complete'],
+      ['u2-reply', 'streaming'],
+    ]);
   });
 
   it('carries the chat error on the failed message', () => {
@@ -64,6 +69,50 @@ describe('toHiwar · message status', () => {
   it('drops system messages', () => {
     const system: UIMessage = { id: 's', role: 'system', parts: [{ type: 'text', text: 'be nice' }] };
     expect(toHiwar([system, user('u1', 'q')], { status: 'ready' }).map((m) => m.id)).toEqual(['u1']);
+  });
+});
+
+describe('toHiwar · replies with no message from useChat yet', () => {
+  const emptyReply = (id: string, status: string) => ({ id, role: 'assistant', status, parts: [] });
+
+  it.each(['submitted', 'streaming'] as const)('adds an empty "streaming" reply while useChat is %s', (status) => {
+    expect(toHiwar([user('u1', 'q')], { status })).toEqual([
+      { id: 'u1', role: 'user', status: 'complete', parts: [{ type: 'text', text: 'q' }] },
+      emptyReply('u1-reply', 'streaming'),
+    ]);
+  });
+
+  it('adds an empty "error" reply, with the error, when the request fails before any reply', () => {
+    const out = toHiwar([user('u1', 'q')], { status: 'error', error: new Error('Failed to fetch') });
+    expect(out[1]).toEqual({
+      ...emptyReply('u1-reply', 'error'),
+      error: { message: 'Failed to fetch', retryable: true },
+    });
+  });
+
+  it('adds an empty "stopped" reply after a question whose reply was stopped before it began, anywhere in the thread', () => {
+    const thread = [user('u1', 'q1'), user('u2', 'q2'), assistant('a2', [{ type: 'text', text: 'answer' }])];
+    const out = toHiwar(thread, { status: 'ready', stoppedBeforeStart: new Set(['u1']) });
+    expect(out.map((m) => [m.id, m.role, m.status])).toEqual([
+      ['u1', 'user', 'complete'],
+      ['u1-reply', 'assistant', 'stopped'],
+      ['u2', 'user', 'complete'],
+      ['a2', 'assistant', 'complete'],
+    ]);
+  });
+
+  it('lets the current request decide for the last question: a retry shows as waiting at once', () => {
+    const out = toHiwar([user('u1', 'q')], { status: 'submitted', stoppedBeforeStart: new Set(['u1']) });
+    expect(out[1]).toEqual(emptyReply('u1-reply', 'streaming'));
+  });
+
+  it('adds nothing when a reply follows, or when nothing was asked of the last question', () => {
+    const answered = [user('u1', 'q'), assistant('a1', [])];
+    expect(toHiwar(answered, { status: 'ready', stoppedBeforeStart: new Set(['u1']) }).map((m) => m.id)).toEqual([
+      'u1',
+      'a1',
+    ]);
+    expect(toHiwar([user('u1', 'q')], { status: 'ready' }).map((m) => m.id)).toEqual(['u1']);
   });
 });
 

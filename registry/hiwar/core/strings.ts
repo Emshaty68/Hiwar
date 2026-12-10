@@ -25,6 +25,14 @@ export interface HiwarStrings {
   jumpToLatest: string;
   /** Announced once in a polite live region when a reply finishes (AUDIT M11). */
   replyFinished: string;
+  /** Name shown above assistant replies, unless the app gives its own. */
+  assistant: string;
+  /** Read by screen readers before the user's own messages, which have no visible name. */
+  you: string;
+  /** Shown while a reply waits for its first words. */
+  replying: string;
+  /** Accessible name of the scrolling conversation. */
+  conversation: string;
   // Tool calls
   toolRunning: string;
   toolDone: string;
@@ -86,6 +94,10 @@ const messages: Record<Locale, Messages> = {
       errorGeneric: 'حدث خطأ أثناء الرد.',
       jumpToLatest: 'الانتقال إلى الأحدث',
       replyFinished: 'اكتمل الرد',
+      assistant: 'المساعد',
+      you: 'أنت',
+      replying: 'جارٍ كتابة الرد…',
+      conversation: 'المحادثة',
       toolRunning: 'جارٍ التنفيذ',
       toolDone: 'اكتمل',
       toolFailed: 'فشل',
@@ -135,6 +147,10 @@ const messages: Record<Locale, Messages> = {
       errorGeneric: 'Something went wrong with this reply.',
       jumpToLatest: 'Jump to latest',
       replyFinished: 'Reply finished',
+      assistant: 'Assistant',
+      you: 'You',
+      replying: 'Writing a reply…',
+      conversation: 'Conversation',
       toolRunning: 'Running',
       toolDone: 'Done',
       toolFailed: 'Failed',

@@ -1,0 +1,159 @@
+'use client';
+
+import { LoaderCircleIcon, SparkleIcon, TriangleAlertIcon } from 'lucide-react';
+import { memo } from 'react';
+import { cn } from '@/lib/utils';
+import { detectDirection } from '../core/direction';
+import type { HiwarMessage, HiwarPart } from '../core/types';
+import { useHiwar } from './hiwar-provider';
+import { Markdown } from './markdown';
+
+/**
+ * One message (T1.5). The user's message is a bubble on the end side; an assistant reply is a
+ * document under the assistant's name, with a status line while it waits for its first words
+ * and when it was stopped or failed (DESIGN.md principles 1 and 4).
+ *
+ * Renders text parts only for now: tool calls come in T3.1, citations in T2.3, files in T4.
+ */
+export interface MessageProps {
+  message: HiwarMessage;
+  /** Name above assistant replies. Default: the `assistant` string ("المساعد" / "Assistant"). */
+  assistantName?: string;
+  /** Links to these hosts (and their subdomains) open without the confirmation dialog. */
+  trustedLinkHosts?: readonly string[];
+  className?: string;
+}
+
+export const Message = memo(function Message({ message, assistantName, trustedLinkHosts, className }: MessageProps) {
+  return message.role === 'user' ? (
+    <UserMessage message={message} className={className} />
+  ) : (
+    <AssistantMessage message={message} name={assistantName} trustedLinkHosts={trustedLinkHosts} className={className} />
+  );
+}, sameProps);
+
+function UserMessage({ message, className }: { message: HiwarMessage; className?: string }) {
+  const { dir, strings } = useHiwar();
+  const texts = textsOf(message.parts);
+
+  return (
+    <div data-hiwar="message" data-role="user" data-status={message.status} className={cn('flex justify-end', className)}>
+      {texts.length > 0 && (
+        // The smaller corner (the "tail") is the bottom one on the end side, where the bubble sits.
+        <div className="max-w-[80%] rounded-2xl rounded-ee-sm bg-accent px-4 py-3 text-[15px] leading-6 text-foreground">
+          <span className="sr-only">{strings.you}: </span>
+          {texts.map((text, index) => (
+            // Each paragraph takes the direction of its own text (majority of letters), not the page's.
+            <p key={index} dir={detectDirection(text, dir)} className="whitespace-pre-wrap wrap-anywhere">
+              {text}
+            </p>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AssistantMessage({
+  message,
+  name,
+  trustedLinkHosts,
+  className,
+}: {
+  message: HiwarMessage;
+  name?: string;
+  trustedLinkHosts?: readonly string[];
+  className?: string;
+}) {
+  const { locale, strings } = useHiwar();
+  const streaming = message.status === 'streaming';
+  const lastText = message.parts.findLastIndex((part) => part.type === 'text');
+  const waiting = streaming && textsOf(message.parts).length === 0;
+
+  return (
+    <div
+      data-hiwar="message"
+      data-role="assistant"
+      data-status={message.status}
+      // Body text: Arabic 16/28, English 15/24 (DESIGN.md, Type).
+      className={cn('flex flex-col gap-4', locale === 'ar' ? 'text-base' : 'text-[15px]', className)}
+    >
+      <div className="flex items-center gap-2">
+        <span aria-hidden className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-accent text-primary">
+          <SparkleIcon className="size-3.5" />
+        </span>
+        <span dir="auto" className="text-[13px] leading-5 font-semibold">
+          {name ?? strings.assistant}
+        </span>
+      </div>
+
+      {message.parts.map((part, index) =>
+        part.type === 'text' && part.text.trim() ? (
+          <Markdown
+            key={index}
+            strings={strings}
+            streaming={streaming && index === lastText}
+            trustedLinkHosts={trustedLinkHosts}
+          >
+            {part.text}
+          </Markdown>
+        ) : null,
+      )}
+
+      {waiting && (
+        <p data-hiwar="status" className="flex items-center gap-2 text-[13px] leading-5 text-muted-foreground">
+          <LoaderCircleIcon aria-hidden className="size-4 shrink-0 motion-safe:animate-spin" />
+          {strings.replying}
+        </p>
+      )}
+      {message.status === 'stopped' && (
+        <p data-hiwar="status" className="text-[13px] leading-5 text-muted-foreground">
+          {strings.stopped}
+        </p>
+      )}
+      {message.status === 'error' && (
+        <p
+          data-hiwar="status"
+          className="flex items-start gap-2 rounded-lg bg-destructive-soft px-3 py-2 text-[13px] leading-5 text-destructive"
+        >
+          <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+          {strings.errorGeneric}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function textsOf(parts: readonly HiwarPart[]): string[] {
+  return parts.flatMap((part) => (part.type === 'text' && part.text.trim() ? [part.text] : []));
+}
+
+/**
+ * Adapters build new message objects on every update, so compare content instead of identity:
+ * while a reply streams, only that message re-renders, not the whole thread (AUDIT M8).
+ */
+function sameProps(prev: MessageProps, next: MessageProps): boolean {
+  return (
+    prev.assistantName === next.assistantName &&
+    prev.className === next.className &&
+    (prev.trustedLinkHosts ?? []).join('\n') === (next.trustedLinkHosts ?? []).join('\n') &&
+    sameMessage(prev.message, next.message)
+  );
+}
+
+function sameMessage(a: HiwarMessage, b: HiwarMessage): boolean {
+  if (a === b) return true;
+  return (
+    a.id === b.id &&
+    a.role === b.role &&
+    a.status === b.status &&
+    a.error?.message === b.error?.message &&
+    a.parts.length === b.parts.length &&
+    a.parts.every((part, index) => samePart(part, b.parts[index]!))
+  );
+}
+
+function samePart(a: HiwarPart, b: HiwarPart): boolean {
+  if (a.type === 'text' && b.type === 'text') return a.text === b.text;
+  return a === b || JSON.stringify(a) === JSON.stringify(b);
+}
