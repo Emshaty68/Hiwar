@@ -1,4 +1,4 @@
-import { createUIMessageStreamResponse, simulateReadableStream } from 'ai';
+import { createUIMessageStreamResponse, generateId, simulateReadableStream } from 'ai';
 import { getFixture, scenarioIds } from '@/fixtures';
 
 /**
@@ -8,6 +8,8 @@ import { getFixture, scenarioIds } from '@/fixtures';
  *   POST /api/chat?scenario=ar-basic          → streams the fixture
  *   POST /api/chat?scenario=ar-basic&delay=40 → 40 ms before each chunk (for watching it stream)
  *
+ * Each reply gets its own message id, `msg-<scenario>-<random>`. Chat UIs track replies by id:
+ * a second reply with the first one's id would also take its state, such as "stopped" (T1.7).
  * The request body (useChat's messages) is ignored for now; T3.2 uses it for approval continuations.
  * Aborting the request cancels the stream (stop() in the UI).
  */
@@ -27,7 +29,10 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: `"delay" must be a whole number of milliseconds from 0 to ${MAX_DELAY_MS}` }, { status: 400 });
   }
 
+  const messageId = `msg-${fixture.id}-${generateId()}`;
+  const chunks = fixture.chunks.map((chunk) => (chunk.type === 'start' ? { ...chunk, messageId } : chunk));
+
   return createUIMessageStreamResponse({
-    stream: simulateReadableStream({ chunks: fixture.chunks, initialDelayInMs: delay, chunkDelayInMs: delay }),
+    stream: simulateReadableStream({ chunks, initialDelayInMs: delay, chunkDelayInMs: delay }),
   });
 }

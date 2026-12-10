@@ -96,12 +96,14 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 - **Tests:** Testing Library with `user-event` for keys, IME (`isComposing`) and states.
 - **Built:** `Composer` takes `status`, `onSend(text)` and `onStop()`, and keeps its own text: it trims it for `onSend`, then empties itself. It grows with CSS `field-sizing: content` (measured after each change where that is unsupported) up to eight lines, 192 px. Enter doesn't send while `isComposing` is set, between `compositionstart` and `compositionend`, or with `keyCode` 229 (Safari ends the composition before that keydown). Stop appears under the pointer that clicked Send, so a Stop click within 400 ms of sending is ignored; without that, a double-click on Send stopped the reply it had just started. If Send or Stop has focus when it goes away, focus moves to the box. Storybook e2e (`e2e/storybook/composer.spec.ts`) checks what jsdom can't: height, where Stop appears, the double-click, focus when a reply ends on its own, axe.
 
-### T1.7 Demo page and first e2e · S
+### T1.7 Demo page and first e2e · S · ✅ done 2026-12-10 (9 e2e + 1 route test); Vercel preview pending
 - **Files:** `app/[locale]/page.tsx`, `app/[locale]/layout.tsx`, `e2e/chat.spec.ts`
 - **Depends on:** T1.2–T1.6
 - **Acceptance:** `/ar` and `/en` work with a scenario picker; deployed preview on Vercel.
 - **Carried over from T1.3:** the replay route reuses one message id for every reply; give each reply its own.
 - **Tests:** Playwright: send → streams → complete; stop mid-stream → "Stopped"; scroll-up stops auto-scroll; axe has no violations in `/ar` and `/en`.
+- **Built:** `page.tsx` (server) gives `ChatDemo` (`chat-demo.tsx`, client) each fixture's title, question and language; the replies stay on the server. The header follows the Figma screens: sparkle, title and subtitle at the start; at the end a scenario picker (a native `<select>`) and the language pill. Each scenario is its own conversation: picking one mounts a new conversation with its question ready in the composer, so `useHiwarChat` needed no new options. A reply still streaming in the old conversation stops, because `useChat` stops its chat when it unmounts (@ai-sdk/react 4). Replies stream at 80 ms a chunk, about 4 s each, slow enough to watch and to press Stop. The replay route now gives each reply its own id, `msg-<scenario>-<random>`: with one id per scenario, the reply after a stopped one also showed as stopped. `e2e/chat.spec.ts` runs against the production build: send → streams → complete, and Stop → "stopped" → the next reply completes, in both languages; scrolling up mid-reply stops the following; picking another scenario mid-reply aborts that request and starts over; the language link; axe before and after a reply in `/ar` and `/en`. Both scroll tests, here and in the Storybook thread spec, scroll up in 100 px wheel notches (`e2e/scroll.ts`): a single 400 px wheel event lost a race with the follow animation in about 1 run in 30. M1's exit criteria also ask for Retry on a stopped reply; that button comes with T2.4.
+- **Vercel:** not connected yet. The repo owner imports the GitHub repo in Vercel, which installs Vercel's GitHub app on it; then Vercel deploys `main` and gives every PR a preview URL (WORKFLOW.md).
 
 ## M2 · Rich content
 
@@ -136,6 +138,7 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ### T4.3 Mobile layout · M
 - Sticky composer, safe areas, 375 px Playwright project. **Tests:** e2e on the mobile project. Depends on T1.7.
+- **From T1.7:** at 320 px the header's scenario picker shortens its title (`English · pr…`).
 - **Carried over from T1.6:** on a touch keyboard Enter sends (`enterKeyHint` labels the key Send) and there is no Shift+Enter, so a message can't have a second line. Decide whether Enter adds a line on touch screens and only the Send button sends, and test it on the mobile project.
 
 ## M5 · Quality and ship
@@ -148,9 +151,10 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ### T5.3 Ship · M
 - Deploy demo and Storybook; README (problem, how Hiwar differs from AI Elements and assistant-ui, architecture diagram, install, screenshots in both languages, numbers: test count, axe 0); 60-second video. **Tests:** link check in CI. Depends on T5.1, T5.2.
+- **From T1.7:** the demo page is light only, while the Figma's English screen is dark. Add the dark theme (`.dark` on `<html>`, from the OS setting or a switch).
 
 ---
 
 ## Next task
 
-**M0 is complete** (T0.1–T0.4); **T1.1–T1.6** are done. Next is **T1.7: Demo page and first e2e** (`/ar` and `/en` with a scenario picker, the first Playwright chat e2e, a deployed preview on Vercel).
+**M0 is complete** (T0.1–T0.4); **T1.1–T1.7** are done, except T1.7's Vercel preview, which needs the repo connected to Vercel. After that, M1's exit criteria lack only Retry, which comes with T2.4. Next is **T2.1: Code block chrome** (Streamdown's code block, fully LTR with localised labels, D14).

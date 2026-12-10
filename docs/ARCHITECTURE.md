@@ -37,7 +37,9 @@ hiwar/
 │        ├─ to-hiwar.ts       UIMessage → HiwarMessage (pure function, unit-tested)
 │        └─ use-hiwar-chat.ts useChat → { messages, status, send, stop, retry, edit, approve, reject }
 ├─ app/                       ← demo app
-│  ├─ [locale]/page.tsx       chat with a scenario picker; <html lang dir> set here
+│  ├─ [locale]/layout.tsx     <html lang dir> for the locale
+│  ├─ [locale]/page.tsx       demo page: gives the client each scenario's title, question and language
+│  ├─ [locale]/chat-demo.tsx  header with the scenario picker and language switch; one conversation per scenario
 │  └─ api/chat/route.ts       replays a fixture as an AI SDK UI message stream
 ├─ fixtures/                  ← scripted streams, shared by demo, stories and tests
 ├─ e2e/                       ← Playwright specs (behaviour, axe, screenshots)
@@ -213,7 +215,7 @@ export interface HiwarChat {
 
 A fixture is one scripted reply, stored as AI SDK UI message stream chunks (`fixtures/*.ts`), plus metadata (name, locale, what it tests).
 
-- **Demo / e2e:** `POST /api/chat?scenario=<id>&delay=<ms>` (`app/api/chat/route.ts`) replays the chunks with the AI SDK's `simulateReadableStream` + `createUIMessageStreamResponse`, so the real `useChat` → adapter → UI path is exercised. `delay` is 0–2000 ms (default 0); unknown scenario or bad delay → 400 with the list of scenarios. The request body is ignored until T3.2.
+- **Demo / e2e:** `POST /api/chat?scenario=<id>&delay=<ms>` (`app/api/chat/route.ts`) replays the chunks with the AI SDK's `simulateReadableStream` + `createUIMessageStreamResponse`, so the real `useChat` → adapter → UI path is exercised. `delay` is 0–2000 ms (default 0); unknown scenario or bad delay → 400 with the list of scenarios. Each reply gets its own message id, `msg-<scenario>-<random>` (T1.7); the demo page asks for `delay=80`. The request body is ignored until T3.2.
 - **Stories / unit tests:** `fixtures/fold.ts` folds the same chunks with the AI SDK's `readUIMessageStream` into the final `UIMessage`; `fold(chunks, { upTo: n })` gives a mid-stream snapshot. The adapter (T1.3) turns that into a `HiwarMessage`.
 - **Building fixtures:** `fixtures/build.ts` `textReplyChunks()` produces the protocol sequence (start → start-step → text-start → text-delta… → text-end → finish-step → finish) with fixed-size deltas, split by code point.
 

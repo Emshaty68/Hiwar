@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { createStrings } from '../../registry/hiwar/core/strings';
+import { scrollUpByWheel } from '../scroll';
 import { type Combo, storyUrl, watchAddonAxe } from './story-url';
 
 /**
@@ -23,11 +24,6 @@ async function openStory(page: Page, id: string, c: Combo) {
 
 const distanceFromBottom = (scroller: Locator) =>
   scroller.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
-
-async function scrollUp(page: Page, scroller: Locator, pixels: number) {
-  await scroller.hover();
-  await page.mouse.wheel(0, -pixels);
-}
 
 /**
  * The alpha (0–1) of an element's background once its transitions end, read through a canvas
@@ -57,7 +53,7 @@ for (const c of pages) {
       await expect.poll(() => distanceFromBottom(scroller)).toBeLessThan(2);
       await expect(jump).toBeHidden();
 
-      await scrollUp(page, scroller, 600);
+      await scrollUpByWheel(page, scroller, 600);
       await expect(jump).toBeVisible();
       expect(await distanceFromBottom(scroller)).toBeGreaterThan(100);
 
@@ -88,7 +84,7 @@ for (const c of pages) {
       const jump = page.getByRole('button', { name: strings.jumpToLatest });
 
       await expect(live).toHaveAttribute('data-status', 'streaming');
-      await scrollUp(page, scroller, 400);
+      await scrollUpByWheel(page, scroller, 400);
       await expect(jump).toBeVisible();
 
       await expect(live).toHaveAttribute('data-status', 'complete', { timeout: 15_000 });
@@ -104,7 +100,7 @@ for (const c of allCombos) {
   test(`Hiwar/Thread · "Jump to latest" hides the text under it, hovered too · ${c.dir} · ${c.theme}`, async ({ page }) => {
     const strings = createStrings(c.locale);
     await openStory(page, 'hiwar-thread--conversation', c);
-    await scrollUp(page, page.getByRole('region', { name: strings.conversation }), 600);
+    await scrollUpByWheel(page, page.getByRole('region', { name: strings.conversation }), 600);
     const jump = page.getByRole('button', { name: strings.jumpToLatest });
     await expect(jump).toBeVisible();
     expect(await settledBackgroundAlpha(jump)).toBe(1);
@@ -132,7 +128,7 @@ for (const c of allCombos) {
     }
     // "Jump to latest" only shows after scrolling up: check it too.
     await openStory(page, 'hiwar-thread--conversation', c);
-    await scrollUp(page, page.getByRole('region', { name: strings.conversation }), 600);
+    await scrollUpByWheel(page, page.getByRole('region', { name: strings.conversation }), 600);
     await expect(page.getByRole('button', { name: strings.jumpToLatest })).toBeVisible();
     await check('conversation, scrolled up');
 

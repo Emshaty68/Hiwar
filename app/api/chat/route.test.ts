@@ -16,6 +16,12 @@ async function sseData(response: Response): Promise<string[]> {
     .map((line) => line.slice('data: '.length));
 }
 
+/** The message id in a replay's first chunk (`start`). */
+const messageIdOf = (data: string[]) => (JSON.parse(data[0]!) as { messageId: string }).messageId;
+
+/** A replay with its message id replaced by a placeholder, so two replays can be compared. */
+const withPlaceholderId = (data: string[]) => data.map((d) => d.replaceAll(messageIdOf(data), '<id>'));
+
 describe('POST /api/chat', () => {
   it.each(scenarioIds)('replays %s as a UI message stream', async (id) => {
     const response = await post(`?scenario=${id}`);
@@ -25,15 +31,23 @@ describe('POST /api/chat', () => {
 
     const data = await sseData(response);
     expect(data.at(-1)).toBe('[DONE]');
-    expect(data.slice(0, -1).map((d) => JSON.parse(d))).toEqual(fixtures[id].chunks);
+    const [start, ...rest] = data.slice(0, -1).map((d) => JSON.parse(d));
+    const [fixtureStart, ...fixtureRest] = fixtures[id].chunks;
+    expect(start).toEqual({ ...fixtureStart, messageId: expect.stringMatching(new RegExp(`^msg-${id}-[A-Za-z0-9]+$`)) });
+    expect(rest).toEqual(fixtureRest);
   });
 
-  it('is identical every time, with or without a delay', async () => {
+  it('gives each reply its own message id', async () => {
+    const replies = await Promise.all([1, 2, 3].map(async () => sseData(await post('?scenario=ar-basic'))));
+    expect(new Set(replies.map(messageIdOf)).size).toBe(3);
+  });
+
+  it('replays the same chunks every time, with or without a delay; only the message id changes', async () => {
     const a = await sseData(await post('?scenario=ar-code'));
     const b = await sseData(await post('?scenario=ar-code'));
     const slow = await sseData(await post('?scenario=ar-code&delay=1'));
-    expect(b).toEqual(a);
-    expect(slow).toEqual(a);
+    expect(withPlaceholderId(b)).toEqual(withPlaceholderId(a));
+    expect(withPlaceholderId(slow)).toEqual(withPlaceholderId(a));
   });
 
   it.each([
