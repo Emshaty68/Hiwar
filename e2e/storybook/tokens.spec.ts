@@ -1,24 +1,23 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { type Combo, storyUrl } from './story-url';
 
 /**
  * T0.4: the CSS tokens match the Figma values (docs/DESIGN.md) in both themes,
  * the fonts are loaded, and axe finds no colour-contrast violations.
  * Runs in all four direction × theme combinations.
  */
-const combos = [
+const combos: readonly Combo[] = [
   { locale: 'ar', dir: 'rtl', theme: 'light' },
   { locale: 'ar', dir: 'rtl', theme: 'dark' },
   { locale: 'en', dir: 'ltr', theme: 'light' },
   { locale: 'en', dir: 'ltr', theme: 'dark' },
-] as const;
+];
 
 for (const c of combos) {
   test.describe(`Foundations/Tokens · ${c.dir} · ${c.theme}`, () => {
     test.beforeEach(async ({ page }) => {
-      await page.goto(
-        `/iframe.html?id=foundations-tokens--tokens&viewMode=story&globals=locale:${c.locale};dir:${c.dir};theme:${c.theme}`,
-      );
+      await page.goto(storyUrl('foundations-tokens--tokens', c));
       // Storybook's first load is heavy (it failed once at 5 s on a cold, busy machine); give it 15 s.
       await expect(page.locator('[data-token]')).toHaveCount(19, { timeout: 15_000 });
       await page.evaluate(() => document.fonts.ready);
