@@ -29,7 +29,8 @@ hiwar/
 │  │  ├─ tool-call-card.tsx
 │  │  ├─ approval-card.tsx
 │  │  ├─ citation.tsx         CitationMarker + CitationPreview (popover)
-│  │  ├─ composer.tsx         textarea (dir from detectDirection), send/stop, attach
+│  │  ├─ composer.tsx         auto-growing textarea (dir from detectDirection), Enter / Shift+Enter / IME,
+│  │  │                       send ↔ stop; attach comes in T4.2
 │  │  └─ attachments.tsx      chips, previews, validation
 │  └─ adapters/
 │     └─ ai-sdk/              ← the ONLY folder that imports 'ai' or '@ai-sdk/react'
@@ -150,12 +151,12 @@ Deliberately left out of v1: reasoning parts, custom `data-*` parts, per-message
 | Layer | Who decides | How |
 |---|---|---|
 | Page (`<html lang dir>`) | The app | From the route locale (`/ar`, `/en`) |
-| Hiwar chrome (buttons, labels, layout) | `HiwarProvider` | `locale` + `dir` props; logical CSS only (`ms-*`, `pe-*`, `start-*`, `text-start`). `Thread` puts `dir` and `lang` on its own root, so it is right inside a page of the other direction |
+| Hiwar chrome (buttons, labels, layout) | `HiwarProvider` | `locale` + `dir` props; logical CSS only (`ms-*`, `pe-*`, `start-*`, `text-start`). `Thread` and `Composer` put `dir` and `lang` on their own roots, so they are right inside a page of the other direction |
 | User messages | `detectDirection` per paragraph | The bubble stays on the end side of the UI; its text takes its own direction (`useEffect: اشرح…` is RTL even in an English UI) |
 | Markdown blocks | Streamdown `dir="auto"` + `rehype-dir.ts` | Per paragraph, list item, heading and quote, by the majority of strong characters; code excluded. Streamdown alone does this only per top-level block while streaming (spike Q2). |
 | Tables | One direction per table (`rehype-dir.ts`) | Cells get no `dir` of their own, so every column aligns to the table's start. Cell text whose direction differs from the table's is wrapped in an isolating `<span dir>`. (Spike A2 proposed `unicode-bidi: plaintext` on cells; in Chromium that aligns each cell to its own direction, so T1.4 uses spans.) |
 | Code (blocks and inline) | Fixed | Always LTR, isolated. Code blocks are LTR **including their header** (D14). |
-| Composer text | `detectDirection` on input | Same rule as markdown, so what you type and what you read agree |
+| Composer text | `detectDirection` on input | Same rule as markdown, so what you type and what you read agree. While the box is empty it takes the UI direction, so the placeholder reads right |
 | Numbers, dates, plurals, units | `core/format.ts` | `Intl.*` with `-u-nu-latn` by default; `<HiwarProvider numberingSystem="latn" \| "arab">` overrides it (D7). Sizes and units use `Intl.NumberFormat` unit style (`10 ميغابايت`), never a raw `10 MB` inside Arabic text. |
 
 ## 6. Generic SSE adapter (documented, **not implemented in v1**, per D3)
