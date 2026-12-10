@@ -55,7 +55,7 @@ export function useHiwarChat(options: UseHiwarChatOptions = {}): HiwarChat {
   );
 
   // A reply that is about to be replaced is no longer "stopped". Without this, a retried reply
-  // stays "stopped" whenever the server reuses the message id (our replay route does).
+  // stays "stopped" whenever the server reuses the message id (our replay route did until T1.7).
   const forgetStopped = useCallback((replaced: readonly UIMessage[]) => {
     const ids = new Set(replaced.map((m) => m.id));
     setStoppedIds((prev) => without(prev, ids));

@@ -1,0 +1,134 @@
+'use client';
+
+import { ChevronDownIcon, SparkleIcon } from 'lucide-react';
+import Link from 'next/link';
+import { type ReactNode, useId, useState } from 'react';
+import type { Locale } from '@/lib/locales';
+import { useHiwarChat } from '@/registry/hiwar/adapters/ai-sdk/use-hiwar-chat';
+import { Composer } from '@/registry/hiwar/ui/composer';
+import { HiwarProvider } from '@/registry/hiwar/ui/hiwar-provider';
+import { Thread } from '@/registry/hiwar/ui/thread';
+
+/** What the picker needs from a fixture. The reply stays on the server and streams from /api/chat. */
+export interface Scenario {
+  id: string;
+  title: string;
+  prompt: string;
+  locale: Locale;
+}
+
+/** Before each chunk: slow enough to watch a reply stream and to press Stop (about 4 s a reply). */
+const REPLY_DELAY_MS = 80;
+
+const copy = {
+  ar: {
+    title: 'حوار',
+    subtitle: 'عرض توضيحي',
+    scenario: 'السيناريو',
+    scenarioHint: 'تغيير السيناريو يبدأ محادثة جديدة.',
+    otherLocale: { locale: 'en', name: 'English' },
+    introTitle: 'هذا عرض بردود مسجّلة',
+    intro: 'أي سؤال تكتبه يُعيد رد السيناريو المختار. سؤاله جاهز في المربع أدناه: أرسله كما هو أو اكتب سؤالك.',
+  },
+  en: {
+    title: 'Hiwar',
+    subtitle: 'Demo',
+    scenario: 'Scenario',
+    scenarioHint: 'Changing the scenario starts a new conversation.',
+    otherLocale: { locale: 'ar', name: 'العربية' },
+    introTitle: 'A demo with recorded replies',
+    intro: "Whatever you ask, you get the chosen scenario's reply. Its question is ready in the box below: send it as it is or write your own.",
+  },
+} as const;
+
+/**
+ * The demo page's client side (T1.7): a header with the scenario picker and the language switch,
+ * then one conversation on the replay route (D9). Each scenario is its own conversation.
+ */
+export function ChatDemo({ locale, scenarios }: { locale: Locale; scenarios: readonly Scenario[] }) {
+  const text = copy[locale];
+  const [scenarioId, setScenarioId] = useState(() => (scenarios.find((s) => s.locale === locale) ?? scenarios[0])!.id);
+  const scenario = scenarios.find((s) => s.id === scenarioId)!;
+  const pickerId = useId();
+  const hintId = useId();
+
+  return (
+    <HiwarProvider locale={locale}>
+      <div className="flex h-dvh flex-col">
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b bg-card px-4 py-4 sm:px-6">
+          <div className="flex shrink-0 items-center gap-2">
+            <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-primary">
+              <SparkleIcon className="size-4" />
+            </span>
+            <h1 className="text-base leading-6 font-semibold">{text.title}</h1>
+            <p className="text-xs leading-4 text-muted-foreground max-sm:hidden">{text.subtitle}</p>
+          </div>
+
+          <div className="flex min-w-0 items-center gap-3">
+            <label htmlFor={pickerId} className="text-[13px] leading-5 font-medium text-muted-foreground max-sm:sr-only">
+              {text.scenario}
+            </label>
+            <div className="relative min-w-0">
+              <select
+                id={pickerId}
+                aria-describedby={hintId}
+                value={scenarioId}
+                onChange={(event) => setScenarioId(event.target.value)}
+                className="w-full max-w-60 appearance-none truncate rounded-full border border-input bg-card py-1 ps-3 pe-8 text-[13px] leading-5 font-medium outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                {scenarios.map((s) => (
+                  <option key={s.id} value={s.id} lang={s.locale}>
+                    {s.title}
+                  </option>
+                ))}
+              </select>
+              <ChevronDownIcon
+                aria-hidden
+                className="pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+            </div>
+            <p id={hintId} hidden>
+              {text.scenarioHint}
+            </p>
+            <Link
+              href={`/${text.otherLocale.locale}`}
+              hrefLang={text.otherLocale.locale}
+              lang={text.otherLocale.locale}
+              className="shrink-0 rounded-full border border-input px-3 py-1 text-[13px] leading-5 font-medium outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              {text.otherLocale.name}
+            </Link>
+          </div>
+        </header>
+
+        <Conversation
+          key={scenario.id}
+          scenario={scenario}
+          intro={
+            <div className="flex max-w-[68ch] flex-col gap-1">
+              <p className="font-semibold">{text.introTitle}</p>
+              <p className="text-muted-foreground">{text.intro}</p>
+            </div>
+          }
+        />
+      </div>
+    </HiwarProvider>
+  );
+}
+
+/**
+ * One conversation in one scenario. Picking another scenario unmounts it, and useChat stops a
+ * reply that is still streaming when its component unmounts (@ai-sdk/react 4).
+ */
+function Conversation({ scenario, intro }: { scenario: Scenario; intro: ReactNode }) {
+  const chat = useHiwarChat({ api: `/api/chat?scenario=${scenario.id}&delay=${REPLY_DELAY_MS}` });
+
+  return (
+    <main className="flex min-h-0 flex-1 flex-col">
+      <Thread messages={chat.messages} empty={intro} className="flex-1" />
+      <div className="mx-auto w-full max-w-[calc(720px+3rem)] shrink-0 p-6">
+        <Composer status={chat.status} onSend={chat.send} onStop={chat.stop} defaultValue={scenario.prompt} />
+      </div>
+    </main>
+  );
+}

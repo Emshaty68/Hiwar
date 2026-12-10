@@ -1,0 +1,183 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { fixtures, type ScenarioId } from '../fixtures';
+import { createStrings } from '../registry/hiwar/core/strings';
+import type { Locale } from '../registry/hiwar/core/types';
+import { scrollUpByWheel } from './scroll';
+
+/**
+ * T1.7: the demo page against the real replay route, in the production build. Replies stream at
+ * the demo's pace (80 ms a chunk, about 4 s a reply), so there is time to press Stop or scroll
+ * while one streams. Storybook e2e covers the components on their own (e2e/storybook/).
+ */
+const pages: {
+  locale: Locale;
+  scenario: ScenarioId;
+  pickerLabel: string;
+  firstSentence: string;
+  lastLine: string;
+  followUp: string;
+}[] = [
+  {
+    locale: 'ar',
+    scenario: 'ar-basic',
+    pickerLabel: 'السيناريو',
+    firstSentence: 'دالة التنظيف هي الدالة التي تُرجعها من useEffect.',
+    lastLine: 'عند إزالة مستمعي الأحداث (event listeners).',
+    followUp: 'سؤال آخر',
+  },
+  {
+    locale: 'en',
+    scenario: 'en-basic',
+    pickerLabel: 'Scenario',
+    firstSentence: 'A cleanup function is the function you return from useEffect.',
+    lastLine: 'In Arabic it is often called دالة التنظيف.',
+    followUp: 'Another question',
+  },
+];
+
+/** A reply takes about 4 s; allow for a slow CI machine. */
+const REPLY_TIMEOUT = { timeout: 15_000 };
+
+function demo(page: Page, locale: Locale) {
+  const strings = createStrings(locale);
+  return {
+    strings,
+    box: page.getByRole('textbox', { name: strings.composerPlaceholder }),
+    send: page.getByRole('button', { name: strings.send }),
+    stop: page.getByRole('button', { name: strings.stop }),
+    replies: page.locator('[data-hiwar="message"][data-role="assistant"]'),
+    conversation: page.getByRole('region', { name: strings.conversation }),
+    announcer: page.locator('[data-hiwar="announcer"]'),
+  };
+}
+
+const distanceFromBottom = (scroller: Locator) =>
+  scroller.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+
+for (const p of pages) {
+  test(`/${p.locale}: Enter sends the scenario's question; the reply streams, then completes`, async ({ page }) => {
+    await page.goto(`/${p.locale}`);
+    const d = demo(page, p.locale);
+    const fixture = fixtures[p.scenario];
+    await expect(page.getByRole('combobox', { name: p.pickerLabel })).toHaveValue(p.scenario);
+    await expect(d.box).toHaveValue(fixture.prompt);
+
+    await d.box.press('Enter');
+    await expect(page.locator('[data-hiwar="message"][data-role="user"]')).toContainText(fixture.prompt);
+    await expect(d.box).toHaveValue('');
+    await expect(d.stop).toBeVisible();
+    // Streams: the first sentence is in while the rest isn't yet.
+    await expect(d.replies).toContainText(p.firstSentence);
+    await expect(d.replies).toHaveAttribute('data-status', 'streaming');
+    await expect(d.replies).not.toContainText(p.lastLine);
+
+    await expect(d.replies).toHaveAttribute('data-status', 'complete', REPLY_TIMEOUT);
+    await expect(d.replies).toContainText(p.lastLine);
+    await expect(d.announcer).toHaveText(`${d.strings.replyFinished}: ${p.firstSentence}`);
+    await expect(d.send).toBeVisible();
+  });
+
+  test(`/${p.locale}: Stop mid-stream leaves the reply "stopped"; the next reply still completes`, async ({ page }) => {
+    await page.goto(`/${p.locale}`);
+    const d = demo(page, p.locale);
+    await d.box.press('Enter');
+    const first = d.replies.first();
+    // The first sentence takes about a second, well past Stop's 400 ms double-click guard (T1.6).
+    await expect(first).toContainText(p.firstSentence);
+    await d.stop.click();
+
+    await expect(first).toHaveAttribute('data-status', 'stopped');
+    await expect(first.getByText(d.strings.stopped)).toBeVisible();
+    await expect(first).not.toContainText(p.lastLine);
+    await expect(d.send).toBeVisible();
+
+    // Every reply has its own message id (carried over from T1.3), so this one isn't "stopped" too.
+    await d.box.fill(p.followUp);
+    await d.box.press('Enter');
+    await expect(d.replies.nth(1)).toHaveAttribute('data-status', 'complete', REPLY_TIMEOUT);
+    await expect(first).toHaveAttribute('data-status', 'stopped');
+    await expect(d.replies.getByText(d.strings.stopped)).toHaveCount(1);
+  });
+
+  test(`/${p.locale}: axe finds no violations, before and after a reply`, async ({ page }) => {
+    await page.goto(`/${p.locale}`);
+    const d = demo(page, p.locale);
+    const violations: string[] = [];
+    const check = async (label: string) => {
+      const results = await new AxeBuilder({ page }).analyze();
+      for (const v of results.violations) violations.push(`${label}: ${v.id} at ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+    };
+
+    await check('empty');
+    await d.box.press('Enter');
+    await expect(d.replies).toHaveAttribute('data-status', 'complete', REPLY_TIMEOUT);
+    await check('after a reply');
+    expect(violations).toEqual([]);
+  });
+}
+
+test.describe('a short window', () => {
+  // A finished turn already overflows the thread, so it can scroll as soon as the next reply starts.
+  test.use({ viewport: { width: 1280, height: 600 } });
+
+  test('/ar: scrolling up while a reply streams stops the thread from following it', async ({ page }) => {
+    await page.goto('/ar');
+    const d = demo(page, 'ar');
+    const jump = page.getByRole('button', { name: d.strings.jumpToLatest });
+    await d.box.press('Enter');
+    await expect(d.replies.first()).toHaveAttribute('data-status', 'complete', REPLY_TIMEOUT);
+
+    await d.box.fill('سؤال آخر');
+    await d.box.press('Enter');
+    const live = d.replies.nth(1);
+    await expect(live).toHaveAttribute('data-status', 'streaming');
+    const heightWhenScrolled = await d.conversation.evaluate((el) => el.scrollHeight);
+    await scrollUpByWheel(page, d.conversation, 400);
+    await expect(jump).toBeVisible();
+
+    await expect(live).toHaveAttribute('data-status', 'complete', REPLY_TIMEOUT);
+    // The reply kept growing below, and the thread stayed up where the user scrolled to.
+    expect(await d.conversation.evaluate((el) => el.scrollHeight)).toBeGreaterThan(heightWhenScrolled + 100);
+    expect(await distanceFromBottom(d.conversation)).toBeGreaterThan(150);
+    await expect(jump).toBeVisible();
+  });
+});
+
+test('/en: picking another scenario stops the reply and starts a new conversation with its question', async ({ page }) => {
+  const aborted: string[] = [];
+  page.on('requestfailed', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === '/api/chat') aborted.push(url.searchParams.get('scenario') ?? '');
+  });
+  await page.goto('/en');
+  const d = demo(page, 'en');
+  await d.box.press('Enter');
+  await expect(d.replies).toHaveAttribute('data-status', 'streaming');
+
+  await page.getByRole('combobox', { name: 'Scenario' }).selectOption('ar-code');
+  await expect(page.locator('[data-hiwar="message"]')).toHaveCount(0);
+  await expect.poll(() => aborted).toEqual(['en-basic']);
+  await expect(d.box).toHaveValue(fixtures['ar-code'].prompt);
+  await expect(d.box).toHaveAttribute('dir', 'rtl');
+
+  await d.box.press('Enter');
+  await expect(d.replies).toHaveAttribute('data-status', 'complete', REPLY_TIMEOUT);
+  // An Arabic reply in the English page: its prose runs right-to-left, its code left-to-right.
+  await expect(d.replies.getByText('إليك مثالًا يوقف المؤقت عند إزالة المكوّن:')).toHaveCSS('direction', 'rtl');
+  await expect(d.replies.locator('[data-streamdown="code-block"]')).toHaveCSS('direction', 'ltr');
+});
+
+test('the language link switches between /ar and /en', async ({ page }) => {
+  await page.goto('/ar');
+  await page.getByRole('link', { name: 'English' }).click();
+  await expect(page).toHaveURL(/\/en$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hiwar');
+
+  await page.getByRole('link', { name: 'العربية' }).click();
+  await expect(page).toHaveURL(/\/ar$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+});
