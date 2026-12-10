@@ -81,12 +81,13 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
   - Partial markdown doesn't flicker in the "mid-stream" story.
 - **Tests:** Testing Library: `dir` per block for the fixtures, including the mixed list in streaming mode; table cells have no `dir`; image placeholder makes no request; sanitising cases; the link dialog has `role="dialog"` and both languages.
 
-### T1.5 Thread and Message (text parts) · M
+### T1.5 Thread and Message (text parts) · M · ✅ done 2026-12-10 (pinned to the newest text, "Jump to latest" after scrolling up; the live region says how a reply ended, with its first sentence; a Stop or error before the first words still shows; 58 new unit tests + 14 Storybook e2e, axe in 4 combinations)
 - **Files:** `registry/hiwar/ui/{hiwar-provider,thread,message}.tsx` + stories + tests
 - **Depends on:** T1.4
 - **Acceptance:** user bubble on the end side, assistant as a document; stays pinned to the bottom unless the user scrolls up, then shows "Jump to latest"; stopped and error states render; one polite live region announces when a reply finishes.
 - **Carried over from T1.3:** Stop before the first text shows no "Stopped" label, and a request that fails before any reply has no message to show its error on. Both must still show.
-- **Tests:** Testing Library for states and live region text; scrolling is tested in T1.7 (Playwright).
+- **Tests:** Testing Library for states and live region text; scrolling is tested in T1.7 (Playwright). Also done now in Storybook e2e (`e2e/storybook/thread.spec.ts`), with a simulated stream.
+- **Built:** the carried-over fix is in the adapter: `toHiwar` adds an empty reply (`<question id>-reply`) while the first chunk is awaited, after an early failure and after an early Stop, and `retry(id)` on it asks the question again (ARCHITECTURE §4). Messages are memoised by content (AUDIT M8); the live region takes the reply's first sentence from `core/first-sentence.ts` (AUDIT M11). Copy and Retry buttons stay in T2.4.
 
 ### T1.6 Composer, basic · M
 - **Files:** `registry/hiwar/ui/composer.tsx` + story + test
@@ -113,7 +114,8 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 - Source parts → remark plugin (start from the spike's version in [spikes/streamdown.md](spikes/streamdown.md), appendix) turns `[n]` into `CitationMarker` (only when source `n` exists, never in code) → `CitationPreview` popover on hover and focus, Escape to close; source list under the message. **Tests:** unit for the plugin (including `[1]` in code and a missing source); Testing Library for keyboard open/close; e2e on the citations fixture. Heads-up from T1.4: while streaming, a `[n` or `[n]` at the very end shows as a link in progress (remend + `hold-back.ts`) until the next character arrives. Depends on T1.4, T1.3.
 
 ### T2.4 Message actions · M
-- Copy (plain text), Retry (regenerate), with localised labels; Retry after stop and after error. **Tests:** Testing Library callbacks; e2e retry after a failed fixture. Depends on T1.5.
+- Copy (plain text), Retry (regenerate), with localised labels; Retry after stop and after error. **Tests:** Testing Library callbacks; e2e retry after a failed fixture. Depends on T1.5, where `retry(messageId)` already works on a reply stopped or failed before its first words.
+- **Found in T1.5:** an error shows only while it is the chat's latest state (as built in T1.3). After the next question, a reply that failed mid-way looks complete, and one that failed before its first words disappears. Keep failed replies marked, as stopped ones are (`onFinish` also gives `isError`), before adding Retry to them.
 
 ## M3 · Agent UI
 
@@ -149,4 +151,4 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ## Next task
 
-**M0 is complete** (T0.1–T0.4); **T1.1–T1.4** are done. Next is **T1.5: Thread and Message** (text parts, rendered with the T1.4 `Markdown`).
+**M0 is complete** (T0.1–T0.4); **T1.1–T1.5** are done. Next is **T1.6: Composer, basic** (auto-grow, direction follows the typed text, Enter / Shift+Enter / IME, Send ↔ Stop).

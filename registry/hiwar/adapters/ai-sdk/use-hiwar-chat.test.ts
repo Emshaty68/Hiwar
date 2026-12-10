@@ -13,12 +13,25 @@ let requests: { url: string; body: { messages: { id: string; role: string }[] } 
 /** Replies for `?scenario=scripted`, one per request, for flows no fixture covers yet (approvals: T3.2). */
 let scripted: UIMessageChunk[][] = [];
 
+/** For the next request only: wait this long before its first chunk (to stop before any text arrives). */
+let slowStartMs = 0;
+/** For the next request only: answer 500, as a server that fails before any reply. */
+let failNext = false;
+
 beforeEach(() => {
   requests = [];
   scripted = [];
+  slowStartMs = 0;
+  failNext = false;
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), 'http://localhost');
     requests.push({ url: url.toString(), body: JSON.parse(String(init?.body ?? '{}')) });
+    const firstChunkDelay = slowStartMs;
+    slowStartMs = 0;
+    if (failNext) {
+      failNext = false;
+      return new Response('upstream model unavailable', { status: 500 });
+    }
     if (url.searchParams.get('scenario') === 'scripted') {
       return createUIMessageStreamResponse({ stream: simulateReadableStream({ chunks: scripted.shift() ?? [] }) });
     }
@@ -26,7 +39,11 @@ beforeEach(() => {
     if (!fixture) return new Response('unknown scenario', { status: 400 });
     const delay = Number(url.searchParams.get('delay') ?? 0);
     return createUIMessageStreamResponse({
-      stream: simulateReadableStream({ chunks: fixture.chunks, initialDelayInMs: delay, chunkDelayInMs: delay }),
+      stream: simulateReadableStream({
+        chunks: fixture.chunks,
+        initialDelayInMs: firstChunkDelay || delay,
+        chunkDelayInMs: delay,
+      }),
     });
   });
 });
@@ -175,5 +192,75 @@ describe('useHiwarChat', () => {
     const { result } = renderHook(() => useHiwarChat({ api: '/api/chat?scenario=does-not-exist', throttleMs: 0 }));
     act(() => result.current.send('hello'));
     await waitFor(() => expect(result.current.status).toBe('error'));
+  });
+
+  describe('a reply with no content yet (carried over from T1.3)', () => {
+    const roles = (messages: { role: string; status: string }[]) => messages.map((m) => `${m.role}:${m.status}`);
+
+    it('shows a reply stopped before its first chunk, and retrying it asks the same question again', async () => {
+      slowStartMs = 3000;
+      const { result } = renderHook(() => useHiwarChat({ api: '/api/chat?scenario=ar-basic', throttleMs: 0 }));
+
+      act(() => result.current.send('سؤال'));
+      await waitFor(() => expect(roles(result.current.messages)).toEqual(['user:complete', 'assistant:streaming']));
+      expect(result.current.messages[1]!.parts).toEqual([]);
+
+      act(() => result.current.stop());
+      await waitFor(() => expect(result.current.status).toBe('idle'));
+      expect(roles(result.current.messages)).toEqual(['user:complete', 'assistant:stopped']);
+      expect(result.current.messages[1]!.parts).toEqual([]);
+
+      act(() => result.current.retry(result.current.messages[1]!.id));
+      await waitFor(() => expect(requests).toHaveLength(2));
+      await waitFor(() => expect(result.current.status).toBe('idle'));
+      expect(roles(result.current.messages)).toEqual(['user:complete', 'assistant:complete']);
+      expect(textOf(result.current.messages[1]!.parts)).toBe(fixtures['ar-basic'].reply);
+      expect(requests[1]!.body.messages.map((m) => m.role)).toEqual(['user']);
+    });
+
+    it('keeps that stopped reply in place when the next question is sent', async () => {
+      slowStartMs = 3000;
+      const { result } = renderHook(() => useHiwarChat({ api: '/api/chat?scenario=en-basic', throttleMs: 0 }));
+      act(() => result.current.send('first'));
+      await waitFor(() => expect(result.current.messages).toHaveLength(2));
+      act(() => result.current.stop());
+      await waitFor(() => expect(result.current.messages[1]?.status).toBe('stopped'));
+
+      act(() => result.current.send('second'));
+      await waitFor(() => expect(requests).toHaveLength(2));
+      await waitFor(() => expect(result.current.status).toBe('idle'));
+      expect(roles(result.current.messages)).toEqual([
+        'user:complete',
+        'assistant:stopped',
+        'user:complete',
+        'assistant:complete',
+      ]);
+    });
+
+    it('shows a request that fails before any reply as an error reply, and retrying it gets the reply', async () => {
+      failNext = true;
+      const { result } = renderHook(() => useHiwarChat({ api: '/api/chat?scenario=en-basic', throttleMs: 0 }));
+
+      act(() => result.current.send('hello'));
+      await waitFor(() => expect(result.current.status).toBe('error'));
+      expect(roles(result.current.messages)).toEqual(['user:complete', 'assistant:error']);
+      expect(result.current.messages[1]!.error).toEqual({ message: 'upstream model unavailable', retryable: true });
+
+      act(() => result.current.retry(result.current.messages[1]!.id));
+      await waitFor(() => expect(requests).toHaveLength(2));
+      await waitFor(() => expect(result.current.status).toBe('idle'));
+      expect(roles(result.current.messages)).toEqual(['user:complete', 'assistant:complete']);
+      expect(textOf(result.current.messages[1]!.parts)).toBe(fixtures['en-basic'].reply);
+    });
+
+    it('ignores a retry for an id it does not know', async () => {
+      const { result } = renderHook(() => useHiwarChat({ api: '/api/chat?scenario=en-basic', throttleMs: 0 }));
+      act(() => result.current.send('hello'));
+      await waitFor(() => expect(result.current.messages[1]?.status).toBe('complete'));
+
+      act(() => result.current.retry('no-such-message'));
+      expect(result.current.status).toBe('idle');
+      expect(requests).toHaveLength(1);
+    });
   });
 });

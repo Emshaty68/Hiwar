@@ -1,0 +1,136 @@
+'use client';
+
+import { ArrowDownIcon } from 'lucide-react';
+import { type ReactNode, useState, useSyncExternalStore } from 'react';
+import { useStickToBottom } from 'use-stick-to-bottom';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+import { firstSentence } from '../core/first-sentence';
+import type { HiwarStrings } from '../core/strings';
+import type { HiwarMessage, Locale } from '../core/types';
+import { useHiwar } from './hiwar-provider';
+import { Message } from './message';
+
+/**
+ * The scrolling conversation (T1.5). It stays pinned to the newest text while a reply streams,
+ * unless the user scrolls up; then "Jump to latest" brings them back. One polite live region
+ * says when a reply ends, with its first sentence; the streaming text itself is never announced
+ * (AUDIT M11).
+ *
+ * Give it a height, e.g. `flex-1` in a full-height column: it scrolls inside itself.
+ */
+export interface ThreadProps {
+  messages: readonly HiwarMessage[];
+  /** Shown while there are no messages, e.g. a greeting or suggested questions. */
+  empty?: ReactNode;
+  /** Name above assistant replies. Default: the `assistant` string. */
+  assistantName?: string;
+  /** Links to these hosts (and their subdomains) open without the confirmation dialog. */
+  trustedLinkHosts?: readonly string[];
+  className?: string;
+}
+
+export function Thread({ messages, empty, assistantName, trustedLinkHosts, className }: ThreadProps) {
+  const { dir, locale, strings } = useHiwar();
+  const reduceMotion = usePrefersReducedMotion();
+  const { scrollRef, contentRef, isAtBottom, scrollToBottom } = useStickToBottom({
+    initial: 'instant',
+    resize: reduceMotion ? 'instant' : 'smooth',
+  });
+  const announcement = useReplyAnnouncement(messages, strings, locale);
+
+  const jumpToLatest = () => {
+    // The button goes away at the bottom: keep focus in the conversation rather than on <body>.
+    scrollRef.current?.focus({ preventScroll: true });
+    void scrollToBottom(reduceMotion ? 'instant' : 'smooth');
+  };
+
+  return (
+    <div dir={dir} lang={locale} data-hiwar="thread" className={cn('relative flex min-h-0 flex-col', className)}>
+      <div
+        ref={scrollRef}
+        role="region"
+        aria-label={strings.conversation}
+        // Focusable so keyboard users can scroll it even when no message has a link or button.
+        tabIndex={0}
+        className="min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+      >
+        <div ref={contentRef} className="mx-auto flex w-full max-w-[calc(720px+3rem)] flex-col gap-6 px-6 py-8">
+          {messages.length === 0
+            ? empty
+            : messages.map((message) => (
+                <Message
+                  key={message.id}
+                  message={message}
+                  assistantName={assistantName}
+                  trustedLinkHosts={trustedLinkHosts}
+                />
+              ))}
+        </div>
+      </div>
+
+      {!isAtBottom && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={jumpToLatest}
+          // Opaque in both themes, hovered too: it floats over the text, and the outline
+          // variant's dark backgrounds (input/30, input/50) would let that text show through.
+          className="absolute inset-x-0 bottom-4 mx-auto w-fit rounded-full bg-card shadow-md dark:bg-card dark:hover:bg-muted"
+        >
+          <ArrowDownIcon aria-hidden />
+          {strings.jumpToLatest}
+        </Button>
+      )}
+
+      <div role="status" data-hiwar="announcer" className="sr-only">
+        {announcement}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * What the live region says: nothing while a reply streams, then how it ended: "Reply finished"
+ * and its first sentence, "Reply stopped", or the error. Emptied when the next reply starts, so
+ * the same words are announced again. A thread that loads already finished says nothing.
+ */
+function useReplyAnnouncement(messages: readonly HiwarMessage[], strings: HiwarStrings, locale: Locale): string {
+  const streaming = messages.some((message) => message.status === 'streaming');
+  const [wasStreaming, setWasStreaming] = useState(streaming);
+  const [announcement, setAnnouncement] = useState('');
+
+  // Updated while rendering, not in an effect, so the region changes in the same commit as the
+  // message (react.dev: "Adjusting some state when a prop changes").
+  if (streaming !== wasStreaming) {
+    setWasStreaming(streaming);
+    setAnnouncement(streaming ? '' : describeEnd(messages.findLast((m) => m.role === 'assistant'), strings, locale));
+  }
+  return announcement;
+}
+
+function describeEnd(reply: HiwarMessage | undefined, strings: HiwarStrings, locale: Locale): string {
+  if (!reply) return '';
+  if (reply.status === 'stopped') return strings.stopped;
+  if (reply.status === 'error') return strings.errorGeneric;
+  const text = reply.parts.map((part) => (part.type === 'text' ? part.text : '')).join('\n\n');
+  const sentence = firstSentence(text, locale);
+  return sentence ? `${strings.replyFinished}: ${sentence}` : strings.replyFinished;
+}
+
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+
+function subscribeToReducedMotion(onChange: () => void): () => void {
+  const query = typeof window === 'undefined' ? undefined : window.matchMedia?.(REDUCED_MOTION);
+  query?.addEventListener('change', onChange);
+  return () => query?.removeEventListener('change', onChange);
+}
+
+/** Follows the OS setting; scrolling jumps instead of gliding when motion is reduced. */
+function usePrefersReducedMotion(): boolean {
+  return useSyncExternalStore(
+    subscribeToReducedMotion,
+    () => window.matchMedia?.(REDUCED_MOTION).matches ?? false,
+    () => false,
+  );
+}

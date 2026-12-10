@@ -77,11 +77,17 @@ export type HiwarPart = HiwarTextPart | HiwarToolPart | HiwarSourcePart | HiwarF
  * documented-but-not-built `useHiwarStream` (generic SSE, §6) return this shape.
  */
 export interface HiwarChat {
+  /**
+   * The conversation. Every reply has an assistant message from the moment it is requested:
+   * before its first chunk that message has no parts and status `streaming`, and it stays
+   * (still empty) as `stopped` or `error` if the reply ends before any content.
+   */
   messages: HiwarMessage[];
   status: 'idle' | 'streaming' | 'error';
   send(text: string, files?: File[]): void;
   /** Aborts the current reply; its message becomes status `stopped`. */
   stop(): void;
+  /** Asks for a reply again: the last one, or the reply `messageId` (later messages are dropped). */
   retry(messageId?: string): void;
   edit(messageId: string, text: string): void;
   approve(approvalId: string): void;

@@ -12,22 +12,32 @@ import type { Approval, HiwarMessage, HiwarPart, HiwarStatus, ToolState } from '
 export interface ToHiwarOptions {
   /** `useChat().status`. */
   status: ChatStatus;
-  /** `useChat().error`, shown on the last assistant message when status is `error`. */
+  /** `useChat().error`, shown on the reply that failed when status is `error`. */
   error?: Error;
   /** Assistant messages the user stopped (from `onFinish({ isAbort })`). */
   stoppedIds?: ReadonlySet<string>;
+  /**
+   * Replies the user stopped before their first chunk, by the id of the user message they
+   * answer. useChat never adds a message for such a reply, so the hook records it this way.
+   */
+  stoppedBeforeStart?: ReadonlySet<string>;
 }
 
 /** Parts Hiwar intentionally doesn't render in v1 (ARCHITECTURE.md §4). */
 const IGNORED_PART_TYPES = new Set(['step-start', 'reasoning', 'reasoning-file', 'custom']);
 
+/**
+ * Every reply has an assistant message, even one with no chunk yet. useChat adds a reply's
+ * message only with its first chunk, so for a reply that is still waiting for it, was stopped
+ * before it, or failed before it, toHiwar adds an empty message after the user's (T1.5).
+ */
 export function toHiwar(messages: readonly UIMessage[], options: ToHiwarOptions): HiwarMessage[] {
-  const { status, error, stoppedIds } = options;
+  const { status, error, stoppedIds, stoppedBeforeStart } = options;
   const last = messages.at(-1);
   const result: HiwarMessage[] = [];
 
-  for (const message of messages) {
-    if (message.role === 'system') continue;
+  messages.forEach((message, index) => {
+    if (message.role === 'system') return;
 
     const isLast = message === last;
     let messageStatus: HiwarStatus = 'complete';
@@ -42,12 +52,35 @@ export function toHiwar(messages: readonly UIMessage[], options: ToHiwarOptions)
       role: message.role,
       status: messageStatus,
       parts: toParts(message),
-      ...(messageStatus === 'error' && {
-        error: { message: error?.message ?? 'Unknown error', retryable: true },
-      }),
+      ...(messageStatus === 'error' && { error: toError(error) }),
     });
-  }
+
+    if (message.role === 'user' && messages[index + 1]?.role !== 'assistant') {
+      const replyStatus = emptyReplyStatus(isLast, status, stoppedBeforeStart?.has(message.id) ?? false);
+      if (replyStatus) {
+        result.push({
+          id: `${message.id}-reply`,
+          role: 'assistant',
+          status: replyStatus,
+          parts: [],
+          ...(replyStatus === 'error' && { error: toError(error) }),
+        });
+      }
+    }
+  });
   return result;
+}
+
+/** The status of the reply to a user message that has no assistant message after it, if it has a reply. */
+function emptyReplyStatus(isLast: boolean, status: ChatStatus, stoppedBeforeStart: boolean): HiwarStatus | undefined {
+  // The current request decides for the last message, so a retry shows as waiting straight away.
+  if (isLast && (status === 'submitted' || status === 'streaming')) return 'streaming';
+  if (isLast && status === 'error') return 'error';
+  return stoppedBeforeStart ? 'stopped' : undefined;
+}
+
+function toError(error: Error | undefined): NonNullable<HiwarMessage['error']> {
+  return { message: error?.message ?? 'Unknown error', retryable: true };
 }
 
 function toParts(message: UIMessage): HiwarPart[] {

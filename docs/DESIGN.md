@@ -7,7 +7,7 @@ Status: **approved 2026-11-30** (D5–D8, D11) · Figma: https://www.figma.com/d
 | Frame | Contents |
 |---|---|
 | **Foundations** | Principles, 19 colour tokens (light + dark), type ramp, spacing and radius |
-| **Icons** | 16 icon components (lucide-style, 20 px, 2 px stroke) |
+| **Icons** | 16 icon components (lucide-style, 20 px, 2 px stroke). Code uses the same icons from `lucide-react`; only the sparkle differs a little, because lucide-react 1.x redrew it after the Figma copy was made |
 | **Components** | Component sets with `dir=ltr/rtl` variants: UserMessage, CodeBlock, CitationMarker, CitationPreview, ToolCallCard (running / done / failed), ApprovalCard (pending / approved / rejected), Composer (idle / streaming / attachments) |
 | **Screen · AR · RTL · Light** | *Ask Learn2UX*: mixed Arabic/English question, tool call, cited answer with the citation popover open, list, LTR code block, RTL table, message actions, composer |
 | **Screen · EN · LTR · Dark** | *Donatella Scout*: agent run with a finished tool call, an approved action, a running tool and the Stop state |
@@ -94,7 +94,9 @@ Fonts load through `next/font` in `app/fonts.ts`; `--font-sans` is Plex Sans →
 
 ## Component behaviour notes (for implementation)
 
-- **UserMessage:** bubble on the end side; the bottom corner nearest the end is smaller (the "tail").
+- **UserMessage:** bubble on the end side; the bottom corner nearest the end is smaller (the "tail"). In code: accent-soft, 20 px radius with a 6 px bottom-end corner, 16 × 12 px padding, 15/24 text, at most 80 % of the column (T1.5).
+- **AssistantMessage:** a document under a 22 px sparkle avatar (accent-soft circle) and the assistant's name (13/20 semibold), 16 px between blocks. Status lines (T1.5): waiting for the first words (spinning loader + "Writing a reply…", muted), stopped (muted caption), failed (danger on danger-soft with the alert icon and a generic message, never the raw error).
+- **Thread:** 720 px column with 24 px between messages. It stays at the newest text unless the user scrolls up; then a "Jump to latest" pill (outline, centred at the bottom) brings it back. Scrolling jumps instead of gliding when the OS asks for reduced motion. The Figma screens use the full column for assistant text, so the ~68-character line length above isn't applied yet.
 - **CodeBlock:** fully LTR in both UI directions, header included: language on the left, actions on the right (D14). Only labels are translated (Copy / نسخ). Built from Streamdown's own code block, never a `pre` override (spike A3).
 - **CitationMarker:** inline `[n]`, focusable button; opens CitationPreview on hover *and* focus; Escape closes it.
 - **ToolCallCard:** collapsed by default once done; expands with Enter/Space; input and output are LTR code.
