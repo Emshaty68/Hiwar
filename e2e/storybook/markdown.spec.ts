@@ -1,14 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { createStrings } from '../../registry/hiwar/core/strings';
+import { type Combo, storyUrl, watchAddonAxe } from './story-url';
 
 /**
  * T1.4: the Markdown component in a real browser, for what jsdom can't show: where table
  * cells actually sit (A2), that blocked images never hit the network (A4), and focus in the
  * external-link dialog (A5). Unit tests cover the rest (registry/hiwar/ui/markdown.test.tsx).
  */
-type Combo = { locale: 'ar' | 'en'; dir: 'rtl' | 'ltr'; theme: 'light' | 'dark' };
-
 const pages: Combo[] = [
   { locale: 'ar', dir: 'rtl', theme: 'light' },
   { locale: 'en', dir: 'ltr', theme: 'light' },
@@ -16,10 +15,7 @@ const pages: Combo[] = [
 const allCombos: Combo[] = [...pages, ...pages.map((c) => ({ ...c, theme: 'dark' as const }))];
 
 async function openStory(page: Page, id: string, c: Combo, args = '') {
-  const query = args ? `&args=${args}` : '';
-  await page.goto(
-    `/iframe.html?id=hiwar-markdown--${id}&viewMode=story${query}&globals=locale:${c.locale};dir:${c.dir};theme:${c.theme}`,
-  );
+  await page.goto(storyUrl(`hiwar-markdown--${id}`, c, args));
   // Storybook's first load is heavy; same 15 s allowance as the tokens spec.
   await expect(page.locator('#storybook-root')).not.toBeEmpty({ timeout: 15_000 });
 }
@@ -184,6 +180,7 @@ const stories = ['arabic-basic', 'english-basic', 'arabic-code', 'mixed-list', '
 for (const c of allCombos) {
   test(`Hiwar/Markdown · axe finds no violations in any story · ${c.dir} · ${c.theme}`, async ({ page }) => {
     test.slow(); // seven stories in one test
+    const addonAxe = watchAddonAxe(page);
     const violations: string[] = [];
     for (const id of stories) {
       await openStory(page, id, c);
@@ -191,5 +188,6 @@ for (const c of allCombos) {
       for (const v of results.violations) violations.push(`${id}: ${v.id} at ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
     }
     expect(violations).toEqual([]);
+    expect(addonAxe(), "Storybook's a11y addon ran its own axe alongside ours").toEqual([]);
   });
 }
