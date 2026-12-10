@@ -8,9 +8,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
  */
 let eslint: ESLint;
 
-beforeAll(() => {
+// The first lint loads eslint.config.mjs and every plugin it pulls in, which can take over
+// 5 s while the whole suite runs in parallel. Pay that once here, under its own timeout,
+// so the first test case doesn't time out (it did, intermittently).
+beforeAll(async () => {
   eslint = new ESLint({ cwd: process.cwd() });
-});
+  await eslint.lintText('export {};\n', { filePath: 'registry/hiwar/ui/warm-up.tsx' });
+}, 60_000);
 
 async function restrictedImportErrors(code: string, filePath: string) {
   const [result] = await eslint.lintText(code, { filePath });
