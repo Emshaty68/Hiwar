@@ -36,7 +36,7 @@ Also learned:
 | # | Adjustment | Where | Why |
 |---|---|---|---|
 | A1 | **Own rehype plugin that sets `dir` per `p`, `li`, `h1–h6`, `blockquote`**, using the same majority rule, in both modes | T1.4 | Streaming mode otherwise gives a mixed list one direction (Q2). Not built in the spike: T1.4 must prove it with the s4 fixture. Fallback: switch to `mode="static"` once the message is complete. |
-| A2 | **Tables: one direction for the whole table + `unicode-bidi: plaintext` on cells**, not per-cell `dir` | T1.4 / T2.2 | Per-cell direction makes columns ragged (Q2, s6 static) |
+| A2 | **Tables: one direction for the whole table + `unicode-bidi: plaintext` on cells**, not per-cell `dir` | T1.4 / T2.2 | Per-cell direction makes columns ragged (Q2, s6 static). **T1.4:** `plaintext` turned out ragged too (cells align to their own direction), so cell text is isolated in a `<span dir>` instead; see ARCHITECTURE §5. |
 | A3 | **Don't override `pre`/`code`.** Style code blocks through `translations`, `controls` (turn off download), `icons`, `lineNumbers` and CSS | T2.1 | Overriding drops highlighting (Q5) |
 | A4 | **Block remote images**: override `components.img` with a non-loading placeholder (alt text + "image blocked") | T1.4 | Stops tracking pixels (Q7) |
 | A5 | **Our own accessible link confirmation** through `linkSafety.renderModal` (Radix Dialog, `role="dialog"`, focus trap, Arabic/English text). `onLinkCheck` skips it for allow-listed hosts (e.g. the citation source domain). | T1.4 (wiring), T5.1 (a11y check) | Streamdown's modal has no dialog semantics (Q7) |

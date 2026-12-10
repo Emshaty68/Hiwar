@@ -28,10 +28,15 @@ function proseOnly(text: string): string {
   return NOT_PROSE.reduce((s, pattern) => s.replace(pattern, ' '), text);
 }
 
-export function detectDirection(text: string, fallback: Dir = 'ltr'): Dir {
+/**
+ * Direction of the prose in `text`, or `undefined` when it has no letters at all
+ * (only digits, symbols or code). Callers that set a `dir` attribute use this to leave
+ * such elements alone, so they inherit their direction instead of being forced to LTR.
+ */
+export function strongDirection(text: string): Dir | undefined {
   let rtl = 0;
   let ltr = 0;
-  let first: Dir | null = null;
+  let first: Dir | undefined;
 
   for (const ch of proseOnly(text)) {
     if (!LETTER.test(ch)) continue;
@@ -41,6 +46,10 @@ export function detectDirection(text: string, fallback: Dir = 'ltr'): Dir {
     first ??= dir;
   }
 
-  if (rtl === ltr) return first ?? fallback;
+  if (rtl === ltr) return first;
   return rtl > ltr ? 'rtl' : 'ltr';
+}
+
+export function detectDirection(text: string, fallback: Dir = 'ltr'): Dir {
+  return strongDirection(text) ?? fallback;
 }
