@@ -89,11 +89,12 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 - **Tests:** Testing Library for states and live region text; scrolling is tested in T1.7 (Playwright). Also done now in Storybook e2e (`e2e/storybook/thread.spec.ts`), with a simulated stream.
 - **Built:** the carried-over fix is in the adapter: `toHiwar` adds an empty reply (`<question id>-reply`) while the first chunk is awaited, after an early failure and after an early Stop, and `retry(id)` on it asks the question again (ARCHITECTURE §4). Messages are memoised by content (AUDIT M8); the live region takes the reply's first sentence from `core/first-sentence.ts` (AUDIT M11). Copy and Retry buttons stay in T2.4.
 
-### T1.6 Composer, basic · M
+### T1.6 Composer, basic · M · ✅ done 2026-12-10 (grows to eight lines, then scrolls; takes the direction of the typed text; Enter sends, Shift+Enter adds a line, an IME never sends, Safari included; Send ↔ Stop, with a double-click guard and focus kept in the box; 31 new unit tests + 12 Storybook e2e, axe in 4 combinations)
 - **Files:** `registry/hiwar/ui/composer.tsx` + story + test
 - **Depends on:** T1.1
 - **Acceptance:** auto-grow; direction follows the typed text; Enter sends, Shift+Enter is a new line, IME composition never sends; Send ↔ Stop while streaming; disabled when empty.
 - **Tests:** Testing Library with `user-event` for keys, IME (`isComposing`) and states.
+- **Built:** `Composer` takes `status`, `onSend(text)` and `onStop()`, and keeps its own text: it trims it for `onSend`, then empties itself. It grows with CSS `field-sizing: content` (measured after each change where that is unsupported) up to eight lines, 192 px. Enter doesn't send while `isComposing` is set, between `compositionstart` and `compositionend`, or with `keyCode` 229 (Safari ends the composition before that keydown). Stop appears under the pointer that clicked Send, so a Stop click within 400 ms of sending is ignored; without that, a double-click on Send stopped the reply it had just started. If Send or Stop has focus when it goes away, focus moves to the box. Storybook e2e (`e2e/storybook/composer.spec.ts`) checks what jsdom can't: height, where Stop appears, the double-click, focus when a reply ends on its own, axe.
 
 ### T1.7 Demo page and first e2e · S
 - **Files:** `app/[locale]/page.tsx`, `app/[locale]/layout.tsx`, `e2e/chat.spec.ts`
@@ -135,11 +136,12 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ### T4.3 Mobile layout · M
 - Sticky composer, safe areas, 375 px Playwright project. **Tests:** e2e on the mobile project. Depends on T1.7.
+- **Carried over from T1.6:** on a touch keyboard Enter sends (`enterKeyHint` labels the key Send) and there is no Shift+Enter, so a message can't have a second line. Decide whether Enter adds a line on touch screens and only the Send button sends, and test it on the mobile project.
 
 ## M5 · Quality and ship
 
 ### T5.1 Accessibility pass · M
-- Full keyboard path; visible focus; icon-button labels in both languages; focus after send / stop / approve; reduced motion; the external-link dialog from T1.4 is announced as a dialog and traps focus; axe in 4 combinations fails CI. Carried over from T1.4: a blocked link (`javascript:`) shows Streamdown's English "[blocked]" and a "Blocked URL: undefined" tooltip; localise both. **Tests:** axe matrix spec; keyboard-only e2e. Depends on M3.
+- Full keyboard path; visible focus; icon-button labels in both languages; focus after send / stop / approve (send and stop: done in T1.6); reduced motion; the external-link dialog from T1.4 is announced as a dialog and traps focus; axe in 4 combinations fails CI. Carried over from T1.4: a blocked link (`javascript:`) shows Streamdown's English "[blocked]" and a "Blocked URL: undefined" tooltip; localise both. **Tests:** axe matrix spec; keyboard-only e2e. Depends on M3.
 
 ### T5.2 Registry · M
 - `registry.json`, `shadcn build`; a CI job installs 3 items into a fresh scratch Next.js app and builds it. **Tests:** that CI job. Depends on M3.
@@ -151,4 +153,4 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ## Next task
 
-**M0 is complete** (T0.1–T0.4); **T1.1–T1.5** are done. Next is **T1.6: Composer, basic** (auto-grow, direction follows the typed text, Enter / Shift+Enter / IME, Send ↔ Stop).
+**M0 is complete** (T0.1–T0.4); **T1.1–T1.6** are done. Next is **T1.7: Demo page and first e2e** (`/ar` and `/en` with a scenario picker, the first Playwright chat e2e, a deployed preview on Vercel).
