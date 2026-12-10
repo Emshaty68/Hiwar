@@ -68,12 +68,12 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 - **Acceptance:** first, check `node_modules/ai/docs` and record the exact v7 names (tool states, approval API, edit, throttle) in ARCHITECTURE §4. `toHiwar` maps text, tool, source and file parts and drops the rest; `status` is `stopped` after `stop()`.
 - **Tests:** unit for `toHiwar` on every fixture; status mapping table.
 
-### T1.4 Markdown component · M
+### T1.4 Markdown component · M · ✅ done 2026-12-10 (per-item direction while streaming, no static fallback; aligned table columns; no raw syntax mid-stream; 79 unit tests + 16 Storybook e2e, axe in 4 combinations)
 - **Files:** `registry/hiwar/ui/markdown.tsx` + story + test
 - **Depends on:** T0.2 (GO), T1.1
 - **Acceptance** (spike conditions A1, A2, A4, A5 included):
   - A small rehype plugin sets `dir` on every `p`, `li`, `h1–h6` and `blockquote` with the same majority rule as `detectDirection`, **in streaming mode too**: the spike's mixed list gets per-item direction while streaming. If that can't be done cleanly, fall back to `mode="static"` once the message is complete, and say so in the PR.
-  - Tables take one direction for the whole table; cells use `unicode-bidi: plaintext` (no per-cell `dir`).
+  - Tables take one direction for the whole table; cells get no `dir` of their own. ~~Cells use `unicode-bidi: plaintext`~~: in Chromium that made each cell align to its own direction, so columns were ragged. Built instead: `rehype-dir` wraps cell text whose direction differs from the table's in an isolating `<span dir>` (ARCHITECTURE §5).
   - Code is LTR; Streamdown's defaults stay first in `remarkPlugins` (ours are appended).
   - `javascript:` links are blocked; `components.img` renders a placeholder that never requests the remote URL.
   - External links go through `linkSafety.renderModal` with our own Radix dialog (`role="dialog"`, focus trap, ar/en text); `onLinkCheck` allow-lists configured hosts.
@@ -85,6 +85,7 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 - **Files:** `registry/hiwar/ui/{hiwar-provider,thread,message}.tsx` + stories + tests
 - **Depends on:** T1.4
 - **Acceptance:** user bubble on the end side, assistant as a document; stays pinned to the bottom unless the user scrolls up, then shows "Jump to latest"; stopped and error states render; one polite live region announces when a reply finishes.
+- **Carried over from T1.3:** Stop before the first text shows no "Stopped" label, and a request that fails before any reply has no message to show its error on. Both must still show.
 - **Tests:** Testing Library for states and live region text; scrolling is tested in T1.7 (Playwright).
 
 ### T1.6 Composer, basic · M
@@ -97,6 +98,7 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 - **Files:** `app/[locale]/page.tsx`, `app/[locale]/layout.tsx`, `e2e/chat.spec.ts`
 - **Depends on:** T1.2–T1.6
 - **Acceptance:** `/ar` and `/en` work with a scenario picker; deployed preview on Vercel.
+- **Carried over from T1.3:** the replay route reuses one message id for every reply; give each reply its own.
 - **Tests:** Playwright: send → streams → complete; stop mid-stream → "Stopped"; scroll-up stops auto-scroll; axe has no violations in `/ar` and `/en`.
 
 ## M2 · Rich content
@@ -108,7 +110,7 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 - Add the remaining fixtures (ARCHITECTURE §7); Playwright screenshot per fixture × direction; per-platform snapshot paths; committed Linux baselines gate CI; `pnpm visual:baseline` / `pnpm visual` for local comparison; a manual workflow to update Linux baselines (D10, WORKFLOW.md "Visual tests"). **Tests:** the screenshots themselves. Depends on T1.7.
 
 ### T2.3 Citations · L
-- Source parts → remark plugin (start from the spike's version in [spikes/streamdown.md](spikes/streamdown.md), appendix) turns `[n]` into `CitationMarker` (only when source `n` exists, never in code) → `CitationPreview` popover on hover and focus, Escape to close; source list under the message. **Tests:** unit for the plugin (including `[1]` in code and a missing source); Testing Library for keyboard open/close; e2e on the citations fixture. Depends on T1.4, T1.3.
+- Source parts → remark plugin (start from the spike's version in [spikes/streamdown.md](spikes/streamdown.md), appendix) turns `[n]` into `CitationMarker` (only when source `n` exists, never in code) → `CitationPreview` popover on hover and focus, Escape to close; source list under the message. **Tests:** unit for the plugin (including `[1]` in code and a missing source); Testing Library for keyboard open/close; e2e on the citations fixture. Heads-up from T1.4: while streaming, a `[n` or `[n]` at the very end shows as a link in progress (remend + `hold-back.ts`) until the next character arrives. Depends on T1.4, T1.3.
 
 ### T2.4 Message actions · M
 - Copy (plain text), Retry (regenerate), with localised labels; Retry after stop and after error. **Tests:** Testing Library callbacks; e2e retry after a failed fixture. Depends on T1.5.
@@ -135,7 +137,7 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 ## M5 · Quality and ship
 
 ### T5.1 Accessibility pass · M
-- Full keyboard path; visible focus; icon-button labels in both languages; focus after send / stop / approve; reduced motion; the external-link dialog from T1.4 is announced as a dialog and traps focus; axe in 4 combinations fails CI. **Tests:** axe matrix spec; keyboard-only e2e. Depends on M3.
+- Full keyboard path; visible focus; icon-button labels in both languages; focus after send / stop / approve; reduced motion; the external-link dialog from T1.4 is announced as a dialog and traps focus; axe in 4 combinations fails CI. Carried over from T1.4: a blocked link (`javascript:`) shows Streamdown's English "[blocked]" and a "Blocked URL: undefined" tooltip; localise both. **Tests:** axe matrix spec; keyboard-only e2e. Depends on M3.
 
 ### T5.2 Registry · M
 - `registry.json`, `shadcn build`; a CI job installs 3 items into a fresh scratch Next.js app and builds it. **Tests:** that CI job. Depends on M3.
@@ -147,4 +149,4 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ## Next task
 
-**M0 is complete** (T0.1–T0.4); **T1.1–T1.3** are done. Next is **T1.4: the Markdown component** (Streamdown with spike conditions A1, A2, A4, A5).
+**M0 is complete** (T0.1–T0.4); **T1.1–T1.4** are done. Next is **T1.5: Thread and Message** (text parts, rendered with the T1.4 `Markdown`).

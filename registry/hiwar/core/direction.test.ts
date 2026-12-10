@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { detectDirection } from './direction';
+import { detectDirection, strongDirection } from './direction';
+
+describe('strongDirection', () => {
+  it.each([
+    ['Arabic prose', 'دالة التنظيف', 'rtl'],
+    ['English prose', 'cleanup function', 'ltr'],
+    ['Latin-first Arabic', 'React هي مكتبة', 'rtl'],
+  ] as const)('%s → %s', (_case, text, expected) => {
+    expect(strongDirection(text)).toBe(expected);
+  });
+
+  it.each([
+    ['empty', ''],
+    ['digits', '2026 ١٠'],
+    ['symbols', '!!! 🙂 —'],
+    ['code only', '`items[1]`'],
+  ])('is undefined without letters: %s', (_case, text) => {
+    expect(strongDirection(text)).toBeUndefined();
+  });
+});
 
 describe('detectDirection', () => {
   it.each([
