@@ -15,12 +15,13 @@ import {
 import { cn } from '@/lib/utils';
 import { detectDirection } from '../core/direction';
 import { formatNumber } from '../core/format';
+import { safeHref } from '../core/safe-href';
 import type { HiwarSourcePart } from '../core/types';
 import { useHiwar } from './hiwar-provider';
 
 /**
  * Citations (T2.3; DESIGN.md, CitationMarker and CitationPreview): the `[n]` marker in a reply,
- * the preview of its source, and the list of a reply's sources under it.
+ * the preview of its source, and the list of a reply's sources under it with the chip that shows it.
  */
 
 /** A pointer has to rest this long on a marker to open it, so passing over one doesn't flash it. */
@@ -251,80 +252,86 @@ export function CitationPreview({ source, titleId, className }: CitationPreviewP
   );
 }
 
-export interface SourceListProps {
-  sources: readonly HiwarSourcePart[];
+export interface SourcesButtonProps {
+  /** How many sources the reply has. */
+  count: number;
+  open: boolean;
+  /** Id of the list it shows and hides. */
+  listId: string;
+  onToggle: () => void;
   className?: string;
 }
 
 /**
- * A reply's sources, under it: the Figma's "sources" chip, which shows and hides the list. Each
- * source is its number, its title (a link, when it has a web address) and the address's host.
+ * The Figma's sources chip, in the row under a reply (MessageActions, T2.4): the number of
+ * sources, which shows and hides the reply's SourceList.
  */
-export function SourceList({ sources, className }: SourceListProps) {
-  const { locale, numberingSystem, strings } = useHiwar();
-  const [open, setOpen] = useState(false);
-  const listId = useId();
-  if (sources.length === 0) return null;
-
+export function SourcesButton({ count, open, listId, onToggle, className }: SourcesButtonProps) {
+  const { strings } = useHiwar();
   return (
-    <div data-hiwar="sources" className={cn('flex flex-col gap-3', className)}>
-      <div className="flex justify-end">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={listId}
-          onClick={() => setOpen((value) => !value)}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-2xl border border-input px-2 py-1 text-xs font-medium text-muted-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          <BookOpenIcon aria-hidden className="size-3.5 shrink-0" />
-          {strings.sources(sources.length)}
-        </button>
-      </div>
-      {open && (
-        <ol id={listId} className="flex flex-col gap-2">
-          {sources.map((source) => {
-            const href = safeHref(source.url);
-            return (
-              <li key={source.index} className="flex items-start gap-2 text-[13px] leading-5">
-                <span className={cn(pill, 'mt-px shrink-0')}>{formatNumber(locale, source.index, { numberingSystem })}</span>
-                <span className="min-w-0 wrap-anywhere">
-                  {href ? (
-                    <a
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="rounded-sm font-medium text-accent-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-                    >
-                      <bdi>{source.title}</bdi>
-                    </a>
-                  ) : (
-                    <bdi className="font-medium">{source.title}</bdi>
-                  )}
-                  {href && (
-                    <span className="text-muted-foreground">
-                      {' · '}
-                      <bdi dir="ltr">{new URL(href).hostname.replace(/^www\./, '')}</bdi>
-                    </span>
-                  )}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={listId}
+      onClick={onToggle}
+      className={cn(
+        'inline-flex cursor-pointer items-center gap-1 rounded-2xl border border-input px-2 py-1 text-xs font-medium text-muted-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
+        className,
       )}
-    </div>
+    >
+      <BookOpenIcon aria-hidden className="size-3.5 shrink-0" />
+      {strings.sources(count)}
+    </button>
   );
 }
 
-/** The URL if it is http(s): sources are opened directly, so nothing else is ever a link. */
-export function safeHref(url: string | undefined): string | undefined {
-  if (!url) return undefined;
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : undefined;
-  } catch {
-    return undefined;
-  }
+export interface SourceListProps {
+  sources: readonly HiwarSourcePart[];
+  /** For the SourcesButton that shows and hides it. */
+  id?: string;
+  className?: string;
+}
+
+/**
+ * A reply's sources, under it. Each source is its number, its title (a link, when it has a web
+ * address) and the address's host.
+ */
+export function SourceList({ sources, id, className }: SourceListProps) {
+  const { locale, numberingSystem } = useHiwar();
+  if (sources.length === 0) return null;
+
+  return (
+    <ol id={id} data-hiwar="sources" className={cn('flex flex-col gap-2', className)}>
+      {sources.map((source) => {
+        const href = safeHref(source.url);
+        return (
+          <li key={source.index} className="flex items-start gap-2 text-[13px] leading-5">
+            <span className={cn(pill, 'mt-px shrink-0')}>{formatNumber(locale, source.index, { numberingSystem })}</span>
+            <span className="min-w-0 wrap-anywhere">
+              {href ? (
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-sm font-medium text-accent-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  <bdi>{source.title}</bdi>
+                </a>
+              ) : (
+                <bdi className="font-medium">{source.title}</bdi>
+              )}
+              {href && (
+                <span className="text-muted-foreground">
+                  {' · '}
+                  <bdi dir="ltr">{new URL(href).hostname.replace(/^www\./, '')}</bdi>
+                </span>
+              )}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
 /** Host, path and fragment, as people read an address: `react.dev/reference/react/useEffect`. */

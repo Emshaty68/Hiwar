@@ -5,9 +5,9 @@ import { memo } from 'react';
 import { cn } from '@/lib/utils';
 import { detectDirection } from '../core/direction';
 import type { HiwarMessage, HiwarPart, HiwarSourcePart } from '../core/types';
-import { SourceList } from './citation';
 import { useHiwar } from './hiwar-provider';
 import { Markdown } from './markdown';
+import { MessageActions } from './message-actions';
 
 /**
  * One message (T1.5). The user's message is a bubble on the end side; an assistant reply is a
@@ -15,7 +15,7 @@ import { Markdown } from './markdown';
  * and when it was stopped or failed (DESIGN.md principles 1 and 4).
  *
  * Renders text and sources (T2.3): `[n]` in the text is a citation marker, and the sources are
- * listed under the reply. Tool calls come in T3.1, files in T4.
+ * listed under the reply. Under a reply, Copy and Retry (T2.4). Tool calls come in T3.1, files in T4.
  */
 export interface MessageProps {
   message: HiwarMessage;
@@ -23,14 +23,28 @@ export interface MessageProps {
   assistantName?: string;
   /** Links to these hosts (and their subdomains) open without the confirmation dialog. */
   trustedLinkHosts?: readonly string[];
+  /** Asks for this reply again; Retry shows under the reply only when this is given (MessageActions). */
+  onRetry?: (messageId: string) => void;
   className?: string;
 }
 
-export const Message = memo(function Message({ message, assistantName, trustedLinkHosts, className }: MessageProps) {
+export const Message = memo(function Message({
+  message,
+  assistantName,
+  trustedLinkHosts,
+  onRetry,
+  className,
+}: MessageProps) {
   return message.role === 'user' ? (
     <UserMessage message={message} className={className} />
   ) : (
-    <AssistantMessage message={message} name={assistantName} trustedLinkHosts={trustedLinkHosts} className={className} />
+    <AssistantMessage
+      message={message}
+      name={assistantName}
+      trustedLinkHosts={trustedLinkHosts}
+      onRetry={onRetry}
+      className={className}
+    />
   );
 }, sameProps);
 
@@ -60,11 +74,13 @@ function AssistantMessage({
   message,
   name,
   trustedLinkHosts,
+  onRetry,
   className,
 }: {
   message: HiwarMessage;
   name?: string;
   trustedLinkHosts?: readonly string[];
+  onRetry?: (messageId: string) => void;
   className?: string;
 }) {
   const { locale, strings } = useHiwar();
@@ -124,7 +140,7 @@ function AssistantMessage({
           {strings.errorGeneric}
         </p>
       )}
-      <SourceList sources={sources} />
+      <MessageActions message={message} onRetry={onRetry} />
     </div>
   );
 }
@@ -141,6 +157,7 @@ function sameProps(prev: MessageProps, next: MessageProps): boolean {
   return (
     prev.assistantName === next.assistantName &&
     prev.className === next.className &&
+    prev.onRetry === next.onRetry &&
     (prev.trustedLinkHosts ?? []).join('\n') === (next.trustedLinkHosts ?? []).join('\n') &&
     sameMessage(prev.message, next.message)
   );

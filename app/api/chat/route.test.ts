@@ -3,9 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { fixtures, scenarioIds } from '@/fixtures';
 import { POST } from './route';
 
-function post(query: string) {
-  return POST(new Request(`http://localhost/api/chat${query}`, { method: 'POST', body: JSON.stringify({ messages: [] }) }));
+function post(query: string, body: string = JSON.stringify({ messages: [], trigger: 'submit-message' })) {
+  return POST(new Request(`http://localhost/api/chat${query}`, { method: 'POST', body }));
 }
+
+/** What useChat sends to ask for a reply again (`regenerate`). */
+const retryBody = JSON.stringify({ messages: [], trigger: 'regenerate-message', messageId: 'msg-1' });
 
 /** Parses an SSE body into its `data:` payloads. */
 async function sseData(response: Response): Promise<string[]> {
@@ -35,6 +38,24 @@ describe('POST /api/chat', () => {
     const [fixtureStart, ...fixtureRest] = fixtures[id].chunks;
     expect(start).toEqual({ ...fixtureStart, messageId: expect.stringMatching(new RegExp(`^msg-${id}-[A-Za-z0-9]+$`)) });
     expect(rest).toEqual(fixtureRest);
+  });
+
+  it('replays ar-error’s own retry, which succeeds, when useChat asks for the reply again', async () => {
+    const data = await sseData(await post('?scenario=ar-error', retryBody));
+    const [start, ...rest] = data.slice(0, -1).map((d) => JSON.parse(d));
+    const [, ...retryRest] = fixtures['ar-error'].retry!.chunks;
+    expect(start).toEqual({ type: 'start', messageId: expect.stringMatching(/^msg-ar-error-[A-Za-z0-9]+$/) });
+    expect(rest).toEqual(retryRest);
+  });
+
+  it.each([
+    ['a retry of a fixture without one', '?scenario=ar-basic', retryBody],
+    ['a body that is not JSON', '?scenario=ar-error', 'not json'],
+    ['an empty body', '?scenario=ar-error', ''],
+  ])('replays the fixture itself for %s', async (_case, query, body) => {
+    const id = new URLSearchParams(query).get('scenario') as keyof typeof fixtures;
+    const data = await sseData(await post(query, body));
+    expect(data.slice(1, -1).map((d) => JSON.parse(d))).toEqual(fixtures[id].chunks.slice(1));
   });
 
   it('gives each reply its own message id', async () => {

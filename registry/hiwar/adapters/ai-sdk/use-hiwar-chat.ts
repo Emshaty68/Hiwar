@@ -1,6 +1,6 @@
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } from 'ai';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { HiwarChat } from '../../core/types';
 import { toHiwar } from './to-hiwar';
 
@@ -10,8 +10,9 @@ import { toHiwar } from './to-hiwar';
  *
  * v7 names used (checked in node_modules/ai/docs, ai@7.0.185 / @ai-sdk/react@4.0.190):
  * - `throttle` (not v5's `experimental_throttle`) for update frequency
- * - `onFinish({ message, messages, isAbort })` to mark stopped replies, even ones stopped before
- *   their first chunk (then `message` isn't in `messages`)
+ * - `onFinish({ message, messages, isAbort, isError })` to mark stopped and failed replies, even
+ *   ones that ended before their first chunk (then `message` isn't in `messages`); `onError(error)`,
+ *   called just before it, for the error itself
  * - `sendMessage({ text, messageId })` replaces a message (edit), `regenerate({ messageId })` (retry)
  * - `addToolApprovalResponse({ id, approved, reason })` + `sendAutomaticallyWhen:
  *   lastAssistantMessageIsCompleteWithApprovalResponses` to continue after a decision
@@ -31,6 +32,12 @@ export function useHiwarChat(options: UseHiwarChatOptions = {}): HiwarChat {
   // A reply stopped before its first chunk never joins useChat's list: onFinish gets a message
   // that isn't in it. Record it by the user message it answers; toHiwar shows it from there.
   const [stoppedBeforeStart, setStoppedBeforeStart] = useState<ReadonlySet<string>>(() => new Set());
+  // Failed replies, recorded the same two ways with their error: useChat keeps only the latest
+  // error and clears it with the next request, which made a failed reply look complete (T2.4).
+  const [failed, setFailed] = useState<ReadonlyMap<string, Error | undefined>>(() => new Map());
+  const [failedBeforeStart, setFailedBeforeStart] = useState<ReadonlyMap<string, Error | undefined>>(() => new Map());
+  // onFinish doesn't carry the error; onError, called just before it, does.
+  const lastError = useRef<Error | undefined>(undefined);
   const transport = useMemo(() => new DefaultChatTransport({ api }), [api]);
 
   const chat = useChat({
@@ -38,28 +45,45 @@ export function useHiwarChat(options: UseHiwarChatOptions = {}): HiwarChat {
     transport,
     throttle: throttleMs > 0 ? throttleMs : undefined,
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
-    onFinish: ({ message, messages: current, isAbort }) => {
-      if (!isAbort) return;
-      if (current.some((m) => m.id === message.id)) {
-        setStoppedIds((prev) => new Set(prev).add(message.id));
-        return;
-      }
+    onError: (error) => {
+      lastError.current = error;
+    },
+    onFinish: ({ message, messages: current, isAbort, isError }) => {
+      if (!isAbort && !isError) return;
+      const error = lastError.current;
+      lastError.current = undefined;
       const answered = current.at(-1);
-      if (answered?.role === 'user') setStoppedBeforeStart((prev) => new Set(prev).add(answered.id));
+      if (current.some((m) => m.id === message.id)) {
+        if (isAbort) setStoppedIds((prev) => new Set(prev).add(message.id));
+        else setFailed((prev) => new Map(prev).set(message.id, error));
+      } else if (answered?.role === 'user') {
+        if (isAbort) setStoppedBeforeStart((prev) => new Set(prev).add(answered.id));
+        else setFailedBeforeStart((prev) => new Map(prev).set(answered.id, error));
+      }
     },
   });
 
   const messages = useMemo(
-    () => toHiwar(chat.messages, { status: chat.status, error: chat.error, stoppedIds, stoppedBeforeStart }),
-    [chat.messages, chat.status, chat.error, stoppedIds, stoppedBeforeStart],
+    () =>
+      toHiwar(chat.messages, {
+        status: chat.status,
+        error: chat.error,
+        stoppedIds,
+        stoppedBeforeStart,
+        failed,
+        failedBeforeStart,
+      }),
+    [chat.messages, chat.status, chat.error, stoppedIds, stoppedBeforeStart, failed, failedBeforeStart],
   );
 
-  // A reply that is about to be replaced is no longer "stopped". Without this, a retried reply
-  // stays "stopped" whenever the server reuses the message id (our replay route did until T1.7).
-  const forgetStopped = useCallback((replaced: readonly UIMessage[]) => {
+  // A reply that is about to be replaced is no longer stopped or failed. Without this, a retried
+  // reply keeps the old mark whenever the server reuses the message id (our replay route did until T1.7).
+  const forgetEndings = useCallback((replaced: readonly UIMessage[]) => {
     const ids = new Set(replaced.map((m) => m.id));
     setStoppedIds((prev) => without(prev, ids));
     setStoppedBeforeStart((prev) => without(prev, ids));
+    setFailed((prev) => without(prev, ids));
+    setFailedBeforeStart((prev) => without(prev, ids));
   }, []);
 
   const { messages: uiMessages, sendMessage, stop, regenerate, addToolApprovalResponse } = chat;
@@ -83,28 +107,28 @@ export function useHiwarChat(options: UseHiwarChatOptions = {}): HiwarChat {
         }
         // Mirrors regenerate(): from target onwards, or just the last message.
         const from = target === undefined ? uiMessages.length - 1 : uiMessages.findIndex((m) => m.id === target);
-        forgetStopped(from >= 0 ? uiMessages.slice(from) : []);
+        forgetEndings(from >= 0 ? uiMessages.slice(from) : []);
         void regenerate(target === undefined ? undefined : { messageId: target });
       },
       edit: (messageId, text) => {
         const from = uiMessages.findIndex((m) => m.id === messageId);
-        if (from >= 0) forgetStopped(uiMessages.slice(from));
+        if (from >= 0) forgetEndings(uiMessages.slice(from));
         void sendMessage({ text, messageId });
       },
       approve: (approvalId) => void addToolApprovalResponse({ id: approvalId, approved: true }),
       reject: (approvalId, reason) =>
         void addToolApprovalResponse({ id: approvalId, approved: false, ...(reason ? { reason } : {}) }),
     }),
-    [messages, status, uiMessages, forgetStopped, sendMessage, stop, regenerate, addToolApprovalResponse],
+    [messages, status, uiMessages, forgetEndings, sendMessage, stop, regenerate, addToolApprovalResponse],
   );
 }
 
-/** `set` without `ids`; the same set when nothing changes, so React skips the re-render. */
-function without(set: ReadonlySet<string>, ids: ReadonlySet<string>): ReadonlySet<string> {
-  if (![...ids].some((id) => set.has(id))) return set;
-  const next = new Set(set);
+/** `entries` without `ids`; the same object when nothing changes, so React skips the re-render. */
+function without<T extends ReadonlySet<string> | ReadonlyMap<string, unknown>>(entries: T, ids: ReadonlySet<string>): T {
+  if (![...ids].some((id) => entries.has(id))) return entries;
+  const next = entries instanceof Map ? new Map(entries) : new Set(entries as ReadonlySet<string>);
   for (const id of ids) next.delete(id);
-  return next;
+  return next as unknown as T;
 }
 
 /** `sendMessage` takes a FileList; build one from File[] (browser-only, T4.2 adds the UI). */

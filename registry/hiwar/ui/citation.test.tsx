@@ -3,7 +3,15 @@ import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HiwarSourcePart, Locale, NumberingSystem } from '../core/types';
-import { CitationMarker, CitationPreview, CLOSE_DELAY_MS, displayUrl, OPEN_DELAY_MS, safeHref, SourceList } from './citation';
+import {
+  CitationMarker,
+  CitationPreview,
+  CLOSE_DELAY_MS,
+  displayUrl,
+  OPEN_DELAY_MS,
+  SourceList,
+  SourcesButton,
+} from './citation';
 import { HiwarProvider } from './hiwar-provider';
 
 const react: HiwarSourcePart = {
@@ -339,21 +347,28 @@ describe('CitationPreview', () => {
   });
 });
 
-describe('SourceList', () => {
+describe('SourcesButton', () => {
   it.each([
-    ['ar', 'مصدران'],
-    ['en', '2 sources'],
-  ] as const)('%s: a "%s" chip shows and hides the list of sources', async (locale, chip) => {
+    ['ar', 'مصدران', false],
+    ['en', '2 sources', true],
+  ] as const)('%s: a "%s" chip for the list it shows and hides (open: %s)', async (locale, chip, open) => {
     const user = userEvent.setup();
-    renderIn(locale, <SourceList sources={[react, lesson]} />);
+    const onToggle = vi.fn();
+    renderIn(locale, <SourcesButton count={2} open={open} listId="reply-sources" onToggle={onToggle} />);
     const toggle = screen.getByRole('button', { name: chip });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('list')).toBeNull();
+    expect(toggle).toHaveAttribute('aria-expanded', String(open));
+    expect(toggle).toHaveAttribute('aria-controls', 'reply-sources');
 
     await user.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(onToggle).toHaveBeenCalledOnce();
+  });
+});
+
+describe('SourceList', () => {
+  it('lists each source: its number, its title as a link opening in a new tab, and its host', () => {
+    renderIn('ar', <SourceList id="reply-sources" sources={[react, lesson]} />);
     const list = screen.getByRole('list');
-    expect(toggle).toHaveAttribute('aria-controls', list.id);
+    expect(list).toHaveAttribute('id', 'reply-sources');
     const items = within(list).getAllByRole('listitem');
     expect(items.map((item) => item.textContent)).toEqual([
       '1useEffect – React · react.dev',
@@ -364,15 +379,10 @@ describe('SourceList', () => {
       [react.title, react.url, '_blank'],
       [lesson.title, lesson.url, '_blank'],
     ]);
-
-    await user.click(toggle);
-    expect(screen.queryByRole('list')).toBeNull();
   });
 
-  it('lists a source without a web address as text', async () => {
-    const user = userEvent.setup();
+  it('lists a source without a web address as text', () => {
     renderIn('en', <SourceList sources={[{ type: 'source', index: 1, id: 'doc', title: 'Handbook.pdf' }]} />);
-    await user.click(screen.getByRole('button', { name: '1 source' }));
     expect(screen.getByRole('listitem')).toHaveTextContent('1Handbook.pdf');
     expect(screen.queryByRole('link')).toBeNull();
   });
@@ -383,26 +393,14 @@ describe('SourceList', () => {
   });
 });
 
-describe('safeHref and displayUrl', () => {
-  it.each([
-    ['https', 'https://react.dev/learn', 'https://react.dev/learn'],
-    ['http', 'http://example.com', 'http://example.com/'],
-    ['javascript:', 'javascript:alert(1)', undefined],
-    ['mailto:', 'mailto:a@example.com', undefined],
-    ['relative', '/x', undefined],
-    ['not a URL', 'نص', undefined],
-    ['missing', undefined, undefined],
-  ])('safeHref · %s', (_case, url, expected) => {
-    expect(safeHref(url)).toBe(expected);
-  });
-
+describe('displayUrl', () => {
   it.each([
     ['https://www.example.com/lessons/4#2', 'example.com/lessons/4#2'],
     ['https://react.dev/', 'react.dev'],
     ['https://react.dev/learn/?utm_source=x', 'react.dev/learn'],
     ['https://ar.wikipedia.org/wiki/%D8%AD%D9%88%D8%A7%D8%B1', 'ar.wikipedia.org/wiki/حوار'],
     ['https://example.com/%E0%A4%A', 'example.com/%E0%A4%A'],
-  ])('displayUrl · %s → %s', (href, expected) => {
+  ])('%s → %s', (href, expected) => {
     expect(displayUrl(href)).toBe(expected);
   });
 });

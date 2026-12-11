@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { fixtures } from '@/fixtures';
 import type { HiwarMessage, HiwarStatus, Locale } from '../core/types';
 import { HiwarProvider } from './hiwar-provider';
@@ -29,17 +30,21 @@ const answer = (id: string, status: HiwarStatus, text?: string): HiwarMessage =>
   parts: text ? [{ type: 'text', text }] : [],
 });
 
-function renderThread(locale: Locale, messages: HiwarMessage[]) {
-  const ui = (next: HiwarMessage[]) => (
+function renderThread(locale: Locale, messages: HiwarMessage[], onRetry?: (messageId: string) => void) {
+  const ui = (next: HiwarMessage[], retry = onRetry) => (
     <HiwarProvider locale={locale}>
-      <Thread messages={next} empty={<p>ابدأ بسؤال</p>} />
+      <Thread messages={next} empty={<p>ابدأ بسؤال</p>} onRetry={retry} />
     </HiwarProvider>
   );
   const view = render(ui(messages));
-  return { ...view, update: (next: HiwarMessage[]) => view.rerender(ui(next)) };
+  return {
+    ...view,
+    update: (next: HiwarMessage[], retry = onRetry) => view.rerender(ui(next, retry)),
+  };
 }
 
-const announced = () => screen.getByRole('status').textContent;
+// Not getByRole('status'): Copy under each finished reply has its own region, for "Copied".
+const announced = () => document.querySelector('[data-hiwar="announcer"]')!.textContent;
 const arBasic = fixtures['ar-basic'].reply;
 
 describe('Thread', () => {
@@ -105,5 +110,68 @@ describe('Thread', () => {
     const { update } = renderThread('en', [question('u1', 'q'), answer('a1', 'streaming')]);
     update([question('u1', 'q'), answer('a1', 'complete', '```ts\nconst a = 1;\n```')]);
     expect(announced()).toBe('Reply finished');
+  });
+});
+
+describe('Thread · Retry (T2.4)', () => {
+  const earlier = [question('u1', 'q1'), answer('a1', 'error', 'Part of a reply')];
+  /** For each reply, in order: whether it has Retry. */
+  const retryUnder = (container: HTMLElement) =>
+    [...container.querySelectorAll('[data-hiwar="message"][data-role="assistant"]')].map(
+      (reply) => within(reply as HTMLElement).queryByRole('button', { name: 'Retry' }) !== null,
+    );
+
+  it.each(['complete', 'stopped', 'error'] as const)(
+    'is under the latest reply alone once it is %s, even when an earlier one failed',
+    (status) => {
+      const { container } = renderThread('en', [...earlier, question('u2', 'q2'), answer('a2', status, 'Text.')], vi.fn());
+      expect(retryUnder(container)).toEqual([false, true]);
+    },
+  );
+
+  it.each([
+    ['while the latest reply streams', [...earlier, question('u2', 'q2'), answer('a2', 'streaming', 'Te')], vi.fn()],
+    ['when the last message is a question', [...earlier, question('u2', 'q2')], vi.fn()],
+    ['without onRetry', [...earlier, question('u2', 'q2'), answer('a2', 'complete', 'Text.')], undefined],
+  ] as const)('is under no reply %s', (_case, messages, onRetry) => {
+    const { container } = renderThread('en', [...messages], onRetry);
+    expect(retryUnder(container).some(Boolean)).toBe(false);
+  });
+
+  it('leaves a reply once the next question is asked, and comes back when the old reply is the latest again', () => {
+    const answered = [question('u1', 'q1'), answer('a1', 'complete', 'Text.')];
+    const { container, update } = renderThread('en', answered, vi.fn());
+    expect(retryUnder(container)).toEqual([true]);
+
+    update([...answered, question('u2', 'q2'), answer('u2-reply', 'streaming')]);
+    expect(retryUnder(container)).toEqual([false, false]);
+    update(answered);
+    expect(retryUnder(container)).toEqual([true]);
+  });
+
+  it('asks for the reply again, and keeps focus in the conversation when the button goes away', async () => {
+    const onRetry = vi.fn();
+    const { update } = renderThread('en', earlier, onRetry);
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    retry.focus();
+    await userEvent.click(retry);
+    expect(onRetry).toHaveBeenCalledExactlyOnceWith('a1');
+    const conversation = screen.getByRole('region', { name: 'Conversation' });
+    expect(conversation).toHaveFocus();
+
+    // The adapter replaces the reply with one that waits for its first chunk.
+    update([question('u1', 'q1'), answer('u1-reply', 'streaming')]);
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(conversation).toHaveFocus();
+  });
+
+  it('calls the onRetry it was given last (adapters give a new one with every update)', async () => {
+    const first = vi.fn();
+    const latest = vi.fn();
+    const { update } = renderThread('en', earlier, first);
+    update(earlier, latest);
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(latest).toHaveBeenCalledExactlyOnceWith('a1');
+    expect(first).not.toHaveBeenCalled();
   });
 });

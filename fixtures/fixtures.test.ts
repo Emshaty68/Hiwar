@@ -206,6 +206,17 @@ describe('what each new fixture gives the UI', () => {
     expect(fixtures['ar-error'].reply).not.toMatch(/[.؟!]$/);
   });
 
+  it('ar-error: its retry is the whole reply, from the same start, and follows the protocol', async () => {
+    const { reply, retry } = fixtures['ar-error'];
+    expect(retry!.reply.startsWith(`${reply} `)).toBe(true);
+    expect(retry!.reply).toMatch(/\.$/);
+    expect(retry!.chunks.at(-1)?.type).toBe('finish');
+    expect(protocolErrors(retry!.chunks, { open: false })).toEqual([]);
+    expect(textOf(await fold(retry!.chunks))).toBe(retry!.reply);
+    // Only ar-error has a retry of its own.
+    expect(scenarioIds.filter((id) => fixtures[id].retry !== undefined)).toEqual(['ar-error']);
+  });
+
   it('ar-unclosed-fence: ends inside a code block, because of the length limit', () => {
     const { reply, chunks } = fixtures['ar-unclosed-fence'];
     expect(reply.match(/^```/gm)).toHaveLength(1);

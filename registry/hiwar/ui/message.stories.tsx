@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { fn } from 'storybook/test';
 import { fixtures } from '@/fixtures';
 import type { HiwarMessage, HiwarStatus } from '../core/types';
 import { Message } from './message';
@@ -22,7 +23,8 @@ const partial = fixtures['ar-basic'].reply.slice(0, 95);
 const meta = {
   title: 'Hiwar/Message',
   component: Message,
-  args: { message: user('اشرح لي تنظيف useEffect في React 19') },
+  // Under a reply that has ended: Copy when it has text, and Retry, since onRetry is given (T2.4).
+  args: { message: user('اشرح لي تنظيف useEffect في React 19'), onRetry: fn() },
   argTypes: { message: { control: 'object' } },
   decorators: [
     (Story) => (
