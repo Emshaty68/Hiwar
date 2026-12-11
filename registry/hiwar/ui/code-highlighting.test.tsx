@@ -1,3 +1,4 @@
+import type { HighlightResult } from '@streamdown/code';
 import { render, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { fixtures } from '@/fixtures';
@@ -35,10 +36,17 @@ const en = createStrings('en');
 // Vitest's 5 s default: every wait on it allows LOAD_MS, and each test a little more than that.
 const LOAD_MS = 15_000;
 const reply = 'Here it is:\n\n```ts\nconst id = 1; // an id\n```';
-const commentColour = (container: HTMLElement) =>
-  [...container.querySelectorAll<HTMLElement>('code > span > span')]
-    .find((token) => token.textContent?.startsWith('//'))
-    ?.style.getPropertyValue('--sdm-c');
+const CODE = 'var(--code-foreground)';
+const COMMENT = 'var(--muted-foreground)';
+/**
+ * The colour of each of the code's tokens: `inherit` while Streamdown shows the code plain, Hiwar's
+ * colours once Shiki's tokens arrive. The loading tests wait for those, not for the comment's:
+ * Shiki stops colouring a line once it has spent 500 ms on it, and the first line it colours also
+ * compiles the grammar. On a busy machine the comment can be left in the code colour, and nothing
+ * colours it again. The last test checks the colours themselves, with Shiki's clock stopped.
+ */
+const colours = (container: HTMLElement) =>
+  [...container.querySelectorAll<HTMLElement>('code > span > span')].map((token) => token.style.getPropertyValue('--sdm-c'));
 
 // Streamdown follows code as it streams with Element.scrollTo, which jsdom doesn't have.
 Element.prototype.scrollTo = vi.fn();
@@ -58,7 +66,7 @@ describe('code highlighting loads lazily (T2.1)', () => {
       </Markdown>,
     );
     await waitFor(() => expect(loads.count).toBe(1));
-    await waitFor(() => expect(commentColour(container)).toBe('var(--muted-foreground)'), { timeout: LOAD_MS });
+    await waitFor(() => expect(colours(container)).toContain(CODE), { timeout: LOAD_MS });
   }, LOAD_MS + 5_000);
 
   it('if loading fails, the code stays plain and the next reply with code tries again', async () => {
@@ -67,11 +75,35 @@ describe('code highlighting loads lazily (T2.1)', () => {
     const first = render(<Markdown strings={en}>{reply}</Markdown>);
     await waitFor(() => expect(loads.failing).toBe(0), { timeout: LOAD_MS }); // the first load, when this test runs alone
     await new Promise((resolve) => setTimeout(resolve)); // let the failure land
-    expect(commentColour(first.container), 'not highlighted').toBeUndefined();
+    expect(colours(first.container), 'not highlighted').toEqual(['inherit']);
     expect(first.container.querySelector('code')?.textContent).toContain('const id = 1; // an id');
     first.unmount();
 
     const { container } = render(<Markdown strings={en}>{reply}</Markdown>);
-    await waitFor(() => expect(commentColour(container)).toBe('var(--muted-foreground)'), { timeout: LOAD_MS });
+    await waitFor(() => expect(colours(container)).toContain(CODE), { timeout: LOAD_MS });
+  }, LOAD_MS + 5_000);
+
+  it('colours comments in secondary text and the rest in code text, light and dark', async () => {
+    const { codePlugin } = await vi.importActual<typeof import('./code-highlighting')>('./code-highlighting');
+    const highlight = (code: string) =>
+      new Promise<HighlightResult>((resolve) => {
+        const cached = codePlugin.highlight({ code, language: 'ts', themes: codePlugin.getThemes() }, resolve);
+        if (cached) resolve(cached);
+      });
+    await highlight('let warm = 0;'); // loads Shiki and the grammar first
+
+    // Shiki times each line with Date.now. Stop the clock while it colours this one: nothing else
+    // runs until the result arrives, and a busy machine can't cut the line short.
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    try {
+      const { tokens } = await highlight('const ok = 2; // all good');
+      expect(tokens.flat().map(({ content, htmlStyle }) => [content, htmlStyle?.color, htmlStyle?.['--shiki-dark']])).toEqual([
+        ['const ok = 2; ', CODE, CODE],
+        ['// all good', COMMENT, COMMENT],
+      ]);
+    } finally {
+      clock.mockRestore();
+    }
   }, LOAD_MS + 5_000);
 });
