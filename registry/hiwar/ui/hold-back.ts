@@ -6,6 +6,9 @@
  * - an emphasis marker with nothing after it yet (`هذا **`): dropped until its text arrives;
  * - a closed `[text]` whose `(url)` hasn't started: the `]` is dropped, so remend shows it as a
  *   link in progress, as it does for `[text`, instead of brackets;
+ * - citations (T2.3): a complete `[1]` stays, so it is a marker at once, and an unfinished one
+ *   (`[`, `[1`) is dropped until its `]` arrives, instead of showing as a link in progress. A link
+ *   written as `[1](url)` shows as a citation until its `(` arrives;
  * - a table whose delimiter row isn't complete (rows starting with `|`, as models write them):
  *   held back, instead of showing the header as `| a | b |` text until the delimiter row turns
  *   it into a table.
@@ -25,12 +28,19 @@ export function holdBack(text: string): string {
   if (countOf('`', lines.at(-1) ?? '') % 2 === 1) return text; // inside inline code: all literal
   const opener = BARE_OPENER.exec(text);
   if (opener) return text.slice(0, opener.index + opener[1]!.length);
+  if (CITATION.test(text)) return text;
+  const citationStart = CITATION_START.exec(text);
+  if (citationStart) return text.slice(0, citationStart.index);
   if (CLOSED_BRACKET.test(text)) return text.slice(0, -1);
   return text;
 }
 
 /** An emphasis or strikethrough marker that opens (after a space or at the start) with nothing after it. */
 const BARE_OPENER = /(^|[\s([{"'«])[*_~]{1,3}$/;
+/** A citation marker at the very end, as rehype-citations reads them: `[1]`–`[99]`, `[١]`. */
+const CITATION = /(?<!!)\[[1-9١-٩][0-9٠-٩]?\]$/;
+/** What may still become one: `[`, `[1`, `[12`. */
+const CITATION_START = /(?<!!)\[(?:[1-9١-٩][0-9٠-٩]?)?$/;
 /** `[text]` or `![alt]` at the very end, its `(url)` not started. */
 const CLOSED_BRACKET = /!?\[[^[\]\n]*\]$/;
 const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;

@@ -4,7 +4,8 @@ import { LoaderCircleIcon, SparkleIcon, TriangleAlertIcon } from 'lucide-react';
 import { memo } from 'react';
 import { cn } from '@/lib/utils';
 import { detectDirection } from '../core/direction';
-import type { HiwarMessage, HiwarPart } from '../core/types';
+import type { HiwarMessage, HiwarPart, HiwarSourcePart } from '../core/types';
+import { SourceList } from './citation';
 import { useHiwar } from './hiwar-provider';
 import { Markdown } from './markdown';
 
@@ -13,7 +14,8 @@ import { Markdown } from './markdown';
  * document under the assistant's name, with a status line while it waits for its first words
  * and when it was stopped or failed (DESIGN.md principles 1 and 4).
  *
- * Renders text parts only for now: tool calls come in T3.1, citations in T2.3, files in T4.
+ * Renders text and sources (T2.3): `[n]` in the text is a citation marker, and the sources are
+ * listed under the reply. Tool calls come in T3.1, files in T4.
  */
 export interface MessageProps {
   message: HiwarMessage;
@@ -69,6 +71,7 @@ function AssistantMessage({
   const streaming = message.status === 'streaming';
   const lastText = message.parts.findLastIndex((part) => part.type === 'text');
   const waiting = streaming && textsOf(message.parts).length === 0;
+  const sources = message.parts.filter((part): part is HiwarSourcePart => part.type === 'source');
 
   return (
     <div
@@ -93,6 +96,7 @@ function AssistantMessage({
             key={index}
             strings={strings}
             streaming={streaming && index === lastText}
+            sources={sources}
             trustedLinkHosts={trustedLinkHosts}
           >
             {part.text}
@@ -120,6 +124,7 @@ function AssistantMessage({
           {strings.errorGeneric}
         </p>
       )}
+      <SourceList sources={sources} />
     </div>
   );
 }

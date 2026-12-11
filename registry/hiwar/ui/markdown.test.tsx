@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixtures } from '@/fixtures';
 import { createStrings } from '../core/strings';
+import type { HiwarSourcePart } from '../core/types';
+import { HiwarProvider } from './hiwar-provider';
 import { isTrustedLink, Markdown } from './markdown';
 
 const ar = createStrings('ar');
@@ -204,10 +206,7 @@ describe('Markdown · code blocks (T2.1)', () => {
   const reply = fixtures['ar-code'].reply;
   const codeOf = (markdown: string) => /```\w*\n([\s\S]*?)\n```/.exec(markdown)![1]!;
   const tokens = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('[data-streamdown="code-block-body"] code > span > span')];
-  const colourOf = (container: HTMLElement, text: string) =>
-    tokens(container)
-      .find((token) => token.textContent?.includes(text))
-      ?.style.getPropertyValue('--sdm-c');
+  const colours = (container: HTMLElement) => tokens(container).map((token) => token.style.getPropertyValue('--sdm-c'));
 
   afterEach(() => {
     Reflect.deleteProperty(navigator, 'clipboard');
@@ -227,12 +226,14 @@ describe('Markdown · code blocks (T2.1)', () => {
     expect(screen.getByRole('status')).toHaveTextContent(ar.copied);
   });
 
-  it('highlights code in Hiwar’s colours once Shiki loads: comments in secondary text, the rest in code text', async () => {
+  it('highlights code in Hiwar’s colours once Shiki loads', async () => {
     const { container } = render(<Markdown strings={ar}>{reply}</Markdown>);
-    // Shiki loads on demand and highlights asynchronously.
-    await waitFor(() => expect(colourOf(container, '//')).toBe('var(--muted-foreground)'), { timeout: 15_000 });
-    expect(colourOf(container, 'setInterval')).toBe('var(--code-foreground)');
-    expect(tokens(container).find((token) => token.textContent?.includes('//'))?.textContent).toMatch(/^\/\/ /);
+    // Shiki loads on demand and highlights asynchronously. Which token gets which colour is
+    // code-highlighting.test.tsx's job: on a busy machine Shiki can stop colouring a line before
+    // its comment, leaving it in the code colour.
+    await waitFor(() => expect(colours(container)).toContain('var(--code-foreground)'), { timeout: 15_000 });
+    const hiwar = ['var(--code-foreground)', 'var(--muted-foreground)'];
+    expect(colours(container).filter((colour) => !hiwar.includes(colour))).toEqual([]);
   });
 
   it('numbers the lines', () => {
@@ -302,6 +303,96 @@ describe('Markdown · partial markdown while streaming', () => {
       }
     }
     expect(leaks).toEqual([]);
+  });
+});
+
+describe('Markdown · citations (T2.3)', () => {
+  // The ar-citations fixture's sources, as the adapter turns them into parts.
+  const sources: HiwarSourcePart[] = [
+    { type: 'source', index: 1, id: 'src-1', title: 'useEffect – React', url: 'https://react.dev/reference/react/useEffect' },
+    { type: 'source', index: 2, id: 'src-2', title: 'الدرس 4: التأثيرات الجانبية', url: 'https://example.com/lessons/4' },
+  ];
+  const reply = fixtures['ar-citations'].reply;
+  const ui = (text: string, sourcesOf: readonly HiwarSourcePart[] = sources, streaming = false) => (
+    <HiwarProvider locale="ar">
+      <Markdown strings={ar} sources={sourcesOf} streaming={streaming}>
+        {text}
+      </Markdown>
+    </HiwarProvider>
+  );
+  const markers = () => screen.queryAllByRole('button', { name: /^المصدر / }).map((button) => button.getAttribute('aria-label'));
+
+  it('ar-citations: every [n] is a marker named after its source, and no bracket is left in the text', () => {
+    const { container } = render(ui(reply));
+    expect(markers()).toEqual(['المصدر 1', 'المصدر 1', 'المصدر 2', 'المصدر 2']);
+    expect(container.textContent).not.toMatch(/[[\]]/);
+  });
+
+  it('leaves [n] as text when the message has no source n', () => {
+    const { container } = render(ui('كما في [1] و[7].', sources.slice(0, 1)));
+    expect(markers()).toEqual(['المصدر 1']);
+    expect(container.textContent).toContain('و[7].');
+  });
+
+  it('leaves every [n] as text in a message without sources', () => {
+    const { container } = render(ui('كما في [1].', []));
+    expect(markers()).toEqual([]);
+    expect(container.textContent).toContain('كما في [1].');
+  });
+
+  it('never makes a marker in code or in link text', () => {
+    const { container } = render(
+      ui('استخدم `items[1]` ثم اقرأ [الدليل [2]](https://react.dev) [1]\n\n```js\nconst first = items[2];\n```\n'),
+    );
+    expect(markers()).toEqual(['المصدر 1']);
+    expect(container.querySelector('p code')).toHaveTextContent('items[1]');
+    expect(screen.getByRole('button', { name: 'الدليل [2]' })).toBeInTheDocument();
+    expect(container.querySelector('[data-streamdown="code-block"]')).toHaveTextContent('items[2]');
+  });
+
+  it('turns a [n] into a marker as soon as source n arrives, after the text', () => {
+    const { rerender } = render(ui('كما في [2].', []));
+    expect(markers()).toEqual([]);
+    rerender(ui('كما في [2].', sources));
+    expect(markers()).toEqual(['المصدر 2']);
+  });
+
+  it('reads Arabic-Indic digits, and shows the number in the kit’s digits', () => {
+    render(
+      <HiwarProvider locale="ar" numberingSystem="arab">
+        <Markdown strings={createStrings('ar', { numberingSystem: 'arab' })} sources={sources}>
+          {'كما في [١].'}
+        </Markdown>
+      </HiwarProvider>,
+    );
+    expect(screen.getByRole('button', { name: 'المصدر ١' })).toHaveTextContent(/^١$/);
+  });
+
+  it('removes a <hiwar-citation> the model writes itself', () => {
+    const { container } = render(ui('نص <hiwar-citation data-index="1">مزيف</hiwar-citation> انتهى.'));
+    expect(markers()).toEqual([]);
+    expect(container.querySelector('hiwar-citation')).toBeNull();
+    expect(container.textContent).toContain('مزيف');
+  });
+
+  it('shows a marker as soon as its ] arrives, and nothing of one still arriving', () => {
+    const { container, rerender } = render(ui('قبل كل تشغيل [1', sources, true));
+    expect(markers()).toEqual([]);
+    // Not even as a link in progress, which is how remend would show `[1`.
+    expect(container.textContent?.trim()).toBe('قبل كل تشغيل');
+    rerender(ui('قبل كل تشغيل [1]', sources, true));
+    expect(markers()).toEqual(['المصدر 1']);
+  });
+
+  it('never shows a bracket while ar-citations streams in, one character at a time', () => {
+    const { container, rerender } = render(ui('', sources, true));
+    const leaks: string[] = [];
+    for (let end = 1; end <= reply.length; end++) {
+      rerender(ui(reply.slice(0, end), sources, true));
+      if (/[[\]]/.test(container.textContent ?? '')) leaks.push(`…${JSON.stringify(reply.slice(Math.max(0, end - 14), end))}`);
+    }
+    expect(leaks).toEqual([]);
+    expect(markers()).toEqual(['المصدر 1', 'المصدر 1', 'المصدر 2', 'المصدر 2']);
   });
 });
 

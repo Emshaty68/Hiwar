@@ -28,9 +28,11 @@ hiwar/
 │  │  ├─ rehype-dir.ts        sets dir on p/li/h*/blockquote in streaming mode too (spike A1);
 │  │  │                       isolates table-cell text whose direction differs from the table's (A2)
 │  │  ├─ hold-back.ts         unfinished syntax at the end of a streaming reply stays hidden (runs before remend)
+│  │  ├─ rehype-citations.ts  `[n]` in prose → <hiwar-citation>, after sanitize; markdown.tsx renders it as a
+│  │  │                       CitationMarker when the message has source n, else as the text (AUDIT M7)
 │  │  ├─ tool-call-card.tsx
 │  │  ├─ approval-card.tsx
-│  │  ├─ citation.tsx         CitationMarker + CitationPreview (popover)
+│  │  ├─ citation.tsx         CitationMarker + CitationPreview (Radix popover), SourceList under a reply
 │  │  ├─ composer.tsx         auto-growing textarea (dir from detectDirection), Enter / Shift+Enter / IME,
 │  │  │                       send ↔ stop; attach comes in T4.2
 │  │  └─ attachments.tsx      chips, previews, validation
@@ -120,6 +122,8 @@ export interface Approval {
 ```
 
 Deliberately left out of v1: reasoning parts, custom `data-*` parts, per-message metadata. The adapter drops unknown parts and, in development, logs them.
+
+**Citations (T2.3).** `[n]` in a reply cites the message's source part with `index` n: 1-based, in the order the sources arrived (`toHiwar` numbers them). `[1]`–`[99]`, in Latin or Arabic-Indic digits, in prose only: never in code or link text. A `[n]` with no source n stays text, and becomes a marker as soon as that source arrives. Only `http(s)` URLs become links.
 
 **Mapping from AI SDK tool states.** Verified in T1.3 against `node_modules/ai/docs` and the typings of `ai@7.0.185` / `@ai-sdk/react@4.0.190`; implemented in `adapters/ai-sdk/to-hiwar.ts`. Tool parts are typed `tool-<name>` (static) or `dynamic-tool` with `toolName`.
 

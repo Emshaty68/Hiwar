@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { fixtures } from '@/fixtures';
@@ -112,5 +113,39 @@ describe('Message · assistant', () => {
   it('never shows the raw error text, which may be technical or in another language', () => {
     renderIn('ar', <Message message={reply('error')} />);
     expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+  });
+});
+
+describe('Message · sources (T2.3)', () => {
+  // The ar-citations fixture as the adapter turns it into a message: sources first, then the text.
+  const cited: HiwarMessage = {
+    id: 'a1',
+    role: 'assistant',
+    status: 'complete',
+    parts: [
+      { type: 'source', index: 1, id: 'src-1', title: 'useEffect – React', url: 'https://react.dev/reference/react/useEffect' },
+      { type: 'source', index: 2, id: 'src-2', title: 'الدرس 4: التأثيرات الجانبية', url: 'https://example.com/lessons/4' },
+      { type: 'text', text: fixtures['ar-citations'].reply },
+    ],
+  };
+
+  it('ar-citations: markers in the text, and under the reply a chip that lists the sources', async () => {
+    const user = userEvent.setup();
+    const { container } = renderIn('ar', <Message message={cited} />);
+    expect(screen.getAllByRole('button', { name: /^المصدر / }).map((marker) => marker.textContent)).toEqual(['1', '1', '2', '2']);
+
+    const chip = screen.getByRole('button', { name: 'مصدران' });
+    expect(container.querySelector('[data-hiwar="message"]')?.lastElementChild).toContainElement(chip);
+    await user.click(chip);
+    expect(within(screen.getByRole('list')).getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'useEffect – React',
+      'الدرس 4: التأثيرات الجانبية',
+    ]);
+  });
+
+  it('shows no chip, and no markers, for a reply without sources', () => {
+    renderIn('ar', <Message message={reply('complete', 'نص [1].')} />);
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText('نص [1].')).toBeInTheDocument();
   });
 });

@@ -72,6 +72,7 @@ Local check of `E:\projects` (read-only): `winston` has the same `init` header a
 | **D13** | pnpm everywhere in Hiwar (local, CI, Vercel); consumer apps keep their own package manager | ✅ Approved | |
 | **D14** | **Code blocks are fully LTR, header included**, in both UI directions; only their labels are translated | ✅ Approved 2026-11-30 | Replaces "header chrome mirrors with the UI". Mirroring needs a `pre` override, which drops Streamdown's highlighting (spike Q5). |
 | **D15** | `streamdown@2.8.1` and `@streamdown/code@2.0.1` (exact versions) and their Tailwind `@source` lines stay on `main` from T0.2 | ✅ Approved 2026-11-30 | T1.4 uses them next; avoids removing and re-adding |
+| **D16** | **Source links open directly**, without the confirmation that other links in a reply get (A5). The preview and the source list show each source's address next to its link, and only `http(s)` addresses become links | ⏳ Proposed in T2.3, for review | Answers AUDIT M6. The confirmation is there because a link's text can hide where it goes; a source shows its address. If rejected, source links reuse the reply's dialog |
 
 ## Rules that came out of this review
 
