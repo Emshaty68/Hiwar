@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowDownIcon } from 'lucide-react';
-import { type ReactNode, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useStickToBottom } from 'use-stick-to-bottom';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -27,10 +27,15 @@ export interface ThreadProps {
   assistantName?: string;
   /** Links to these hosts (and their subdomains) open without the confirmation dialog. */
   trustedLinkHosts?: readonly string[];
+  /**
+   * Asks for a reply again, e.g. `chat.retry` (T2.4). Retry shows under the latest reply only,
+   * once it has finished, stopped or failed: retrying an earlier one would drop everything after it.
+   */
+  onRetry?: (messageId: string) => void;
   className?: string;
 }
 
-export function Thread({ messages, empty, assistantName, trustedLinkHosts, className }: ThreadProps) {
+export function Thread({ messages, empty, assistantName, trustedLinkHosts, onRetry, className }: ThreadProps) {
   const { dir, locale, strings } = useHiwar();
   const reduceMotion = usePrefersReducedMotion();
   const { scrollRef, contentRef, isAtBottom, scrollToBottom } = useStickToBottom({
@@ -38,6 +43,23 @@ export function Thread({ messages, empty, assistantName, trustedLinkHosts, class
     resize: reduceMotion ? 'instant' : 'smooth',
   });
   const announcement = useReplyAnnouncement(messages, strings, locale);
+
+  // Adapters give a new `retry` with every update; one stable function keeps the other messages
+  // from re-rendering while a reply streams (AUDIT M8).
+  const onRetryRef = useRef(onRetry);
+  useLayoutEffect(() => {
+    onRetryRef.current = onRetry;
+  });
+  const retry = useCallback(
+    (messageId: string) => {
+      // The button goes away with the reply it was under: keep focus in the conversation rather than on <body>.
+      scrollRef.current?.focus({ preventScroll: true });
+      onRetryRef.current?.(messageId);
+    },
+    [scrollRef],
+  );
+  // Retry goes to the last message alone. A reply shows it once it has ended (MessageActions); a question has none.
+  const retryId = onRetry ? messages.at(-1)?.id : undefined;
 
   const jumpToLatest = () => {
     // The button goes away at the bottom: keep focus in the conversation rather than on <body>.
@@ -64,6 +86,7 @@ export function Thread({ messages, empty, assistantName, trustedLinkHosts, class
                   message={message}
                   assistantName={assistantName}
                   trustedLinkHosts={trustedLinkHosts}
+                  onRetry={message.id === retryId ? retry : undefined}
                 />
               ))}
         </div>

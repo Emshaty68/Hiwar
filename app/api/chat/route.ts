@@ -10,8 +10,9 @@ import { getFixture, scenarioIds } from '@/fixtures';
  *
  * Each reply gets its own message id, `msg-<scenario>-<random>`. Chat UIs track replies by id:
  * a second reply with the first one's id would also take its state, such as "stopped" (T1.7).
- * The request body (useChat's messages) is ignored for now; T3.2 uses it for approval continuations.
- * Aborting the request cancels the stream (stop() in the UI).
+ * Of the request body only `trigger` is read: a retry (`regenerate-message`) replays the fixture's
+ * `retry` when it has one, so ar-error's retry succeeds (T2.4). T3.2 reads the messages too, for
+ * approval continuations. Aborting the request cancels the stream (stop() in the UI).
  */
 const MAX_DELAY_MS = 2000;
 
@@ -29,10 +30,21 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: `"delay" must be a whole number of milliseconds from 0 to ${MAX_DELAY_MS}` }, { status: 400 });
   }
 
+  const replay = ((await isRetry(request)) && fixture.retry) || fixture;
   const messageId = `msg-${fixture.id}-${generateId()}`;
-  const chunks = fixture.chunks.map((chunk) => (chunk.type === 'start' ? { ...chunk, messageId } : chunk));
+  const chunks = replay.chunks.map((chunk) => (chunk.type === 'start' ? { ...chunk, messageId } : chunk));
 
   return createUIMessageStreamResponse({
     stream: simulateReadableStream({ chunks, initialDelayInMs: delay, chunkDelayInMs: delay }),
   });
+}
+
+/** Whether useChat asks for a reply again (`regenerate`): the body's `trigger` says so. */
+async function isRetry(request: Request): Promise<boolean> {
+  try {
+    const body: unknown = await request.json();
+    return typeof body === 'object' && body !== null && 'trigger' in body && body.trigger === 'regenerate-message';
+  } catch {
+    return false; // no body, or not JSON: a plain replay
+  }
 }

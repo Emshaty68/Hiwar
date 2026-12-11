@@ -141,9 +141,23 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
     - A harness that cuts Shiki's first pass short makes the old test fail every time; the new tests pass under it.
   - The app can still be hit by the same limit: on a slow device, a comment on the first highlighted line can stay in the code colour. Streamdown's code plugin doesn't let Hiwar raise Shiki's limit. Owning the plugin would allow it, and would colour each line once instead of twice. Separately, the visual test's wait for highlighted code (`span[style*="--sdm-c"]`) also matches Streamdown's plain placeholder (`--sdm-c: inherit`), so it doesn't wait for Shiki. Its screenshots have passed regardless.
 
-### T2.4 Message actions · M
+### T2.4 Message actions · M · ✅ done 2026-12-11 (47 new unit tests, 3 new e2e; failed replies stay marked)
 - Copy (plain text), Retry (regenerate), with localised labels; Retry after stop and after error. **Tests:** Testing Library callbacks; e2e retry after a failed fixture. Depends on T1.5, where `retry(messageId)` already works on a reply stopped or failed before its first words.
-- **Found in T1.5:** an error shows only while it is the chat's latest state (as built in T1.3). After the next question, a reply that failed mid-way looks complete, and one that failed before its first words disappears. Keep failed replies marked, as stopped ones are (`onFinish` also gives `isError`), before adding Retry to them.
+- **Found in T1.5:** an error shows only while it is the chat's latest state (as built in T1.3). After the next question, a reply that failed mid-way looks complete, and one that failed before its first words disappears. Keep failed replies marked, as stopped ones are (`onFinish` also gives `isError`), before adding Retry to them. **Done in T2.4**, first.
+- **Built:**
+  - **Failed replies stay failed.** `useHiwarChat` records a failure from `onFinish({ isError })`, with the error `onError` gave just before, the same two ways it records a stop: by the reply's id, or by the question's when the reply failed before its first chunk. Retry and edit forget both. `toHiwar` takes them as `failed` and `failedBeforeStart` (ARCHITECTURE §4, approved in the plan review).
+  - **`MessageActions`** (`message-actions.tsx`) is the Figma's row under a reply, at its start side: Copy, Retry, then the sources chip. T2.3's chip moved into it, so `citation.tsx` now has `SourcesButton` (the chip) and `SourceList` (only the list, which the row shows under itself).
+  - **Copy** shows under any reply with text once it stops streaming, stopped and failed replies too. It puts `copyText(parts, strings)` on the clipboard, a new core function: the markdown as written, then the sources as numbered links under "مصدران:" / "2 sources:". The links come from `safeHref`, which moved to core for this. A check and "Copied" (in the row's own live region) show for 2 s. A clipboard that refuses changes nothing, as in the link dialog: the reply is still on screen to select.
+  - **Retry**: `Thread` takes `onRetry` and passes it to the last message only. A reply shows the button once it has ended; a question shows none. The function it passes never changes: it calls the latest `onRetry` (adapters make a new one with every update), so no other message re-renders (AUDIT M8). It moves focus to the conversation first, since the button goes away with the reply.
+  - **Demo:** the page passes `chat.retry`. The replay route now reads the body's `trigger`: a retry replays the fixture's new `retry` when it has one. Only `ar-error` has one, the whole reply, so its question fails and its Retry succeeds.
+- **Differs from the plan:** "Copy (plain text)" became the markdown as written, with the sources at the end, as chosen in the plan review: code blocks, tables and links stay whole in apps that read markdown.
+- **Tests:**
+  - Unit: the adapter keeps failed replies, with their errors, through the next question, a retry with a reused id, and a retry that brings no reply; `toHiwar` for both kinds and the current request's precedence; `copyText`; `MessageActions` (which reply gets which button, the order, Retry, the chip, Copy's text, check, timing, and a refusing or missing clipboard); Thread (Retry under the last reply only, focus after it, the latest `onRetry`); the route's retry; the retry fixture.
+  - e2e in the demo: a failed reply stays failed after the next question, and Retry under the latest one gets the whole reply with focus kept in the conversation; Stop, then Retry; Copy read back from the real clipboard. The Thread and Message stories now pass `onRetry`, so the Storybook axe checks cover both buttons.
+  - Visual: Copy now shows under every finished fixture reply, so every screenshot changes and the PR needs the label `update-visual-baselines`.
+  - Mutations: 41 deliberate bugs, all caught. The first run let one through: a retry that kept the mark of a reply that failed before its first chunk. The stale mark shows only when the retried request brings no reply at all; a test now covers that.
+- **Found on the way:** in one of three unit runs, a T1.3 test in `use-hiwar-chat.test.ts` failed: its wait for a whole fixture to stream gave up at Testing Library's default 1 s. That stream takes 0.5–0.9 s on `main` too (a render per chunk), so the hook was no slower; the wait was too short for a busy machine. The file's waits now get 3 s, still under the 5 s test limit. With the stream slowed on purpose, the test fails at the old limit and passes at the new one.
+- **Follow-up (T3.2):** a reply that was stopped or failed and is then continued by an approval keeps its old mark, since only retry and edit forget marks. Forget them when the continuation starts.
 
 ## M3 · Agent UI
 
@@ -152,6 +166,7 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ### T3.2 ApprovalCard and approval flow · L
 - Card (pending / approved / rejected with reason); `approve` / `reject` in `useHiwarChat` via the AI SDK approval API with auto-continue; the replay route serves a continuation fixture after an approval. **Tests:** unit for the mapping; e2e approve path and reject path in both locales; focus moves to the result after a decision. Depends on T3.1.
+- **From T2.4:** a reply that was stopped or failed and is then continued by an approval keeps its old mark, since only retry and edit forget marks. Forget them when the continuation starts.
 
 ## M4 · Composer complete
 
@@ -182,4 +197,4 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ## Next task
 
-**M0 is complete** (T0.1–T0.4); **T1.1–T1.7** are done, except T1.7's Vercel preview, which needs the repo connected to Vercel. After that, M1's exit criteria lack only Retry, which comes with T2.4. **T2.1** (code block chrome), **T2.2** (bidi fixtures and visual tests) and **T2.3** (citations) are done; D16, from T2.3, waits for review. Next is **T2.4: Message actions** (Copy and Retry, also after a stop or an error; Retry completes M1's exit criteria).
+**M0 is complete** (T0.1–T0.4); **T1.1–T1.7** are done, except T1.7's Vercel preview, which needs the repo connected to Vercel. **M2 is complete** (T2.1–T2.4). With Retry from T2.4, M1's exit criteria are met but for that preview. D16, from T2.3, waits for review. Next is **T3.1: ToolCallCard**.

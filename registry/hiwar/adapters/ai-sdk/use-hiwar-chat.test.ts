@@ -1,8 +1,17 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, configure, getConfig, renderHook, waitFor } from '@testing-library/react';
 import { createUIMessageStreamResponse, simulateReadableStream, type UIMessageChunk } from 'ai';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixtures, getFixture } from '@/fixtures';
 import { useHiwarChat } from './use-hiwar-chat';
+
+/**
+ * A whole fixture streams in 0.3–0.9 s here (a render per chunk, as `throttleMs` is 0) and has
+ * taken 1.1 s on a busy machine, past `waitFor`'s default of 1 s (T2.4). Waits get 3 s: under
+ * the 5 s test limit, so a real failure still reports its own assertion.
+ */
+const defaultWait = getConfig().asyncUtilTimeout;
+beforeAll(() => configure({ asyncUtilTimeout: 3000 }));
+afterAll(() => configure({ asyncUtilTimeout: defaultWait }));
 
 /**
  * Drives the real useChat → DefaultChatTransport → SSE parsing path. Only `fetch` is faked:
@@ -53,6 +62,11 @@ afterEach(() => {
 });
 
 const textOf = (parts: { type: string; text?: string }[]) => parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
+const roles = (messages: { role: string; status: string }[]) => messages.map((m) => `${m.role}:${m.status}`);
+/** A fixture's chunks under another message id, so two replies in one test don't share an id. */
+const withId = (chunks: UIMessageChunk[], messageId: string): UIMessageChunk[] =>
+  chunks.map((chunk) => (chunk.type === 'start' ? { ...chunk, messageId } : chunk));
+const ERROR_TEXT = 'The model stopped responding (upstream timeout).';
 
 describe('useHiwarChat', () => {
   it('sends a message and streams the reply to completion', async () => {
@@ -194,9 +208,80 @@ describe('useHiwarChat', () => {
     await waitFor(() => expect(result.current.status).toBe('error'));
   });
 
-  describe('a reply with no content yet (carried over from T1.3)', () => {
-    const roles = (messages: { role: string; status: string }[]) => messages.map((m) => `${m.role}:${m.status}`);
+  describe('a failed reply (T2.4)', () => {
+    it('stays failed, with its text and its error, after the next question', async () => {
+      scripted.push(withId(fixtures['ar-error'].chunks, 'msg-failed'), withId(fixtures['ar-basic'].chunks, 'msg-next'));
+      const { result } = renderHook(() => useHiwarChat({ api: '/api/chat?scenario=scripted', throttleMs: 0 }));
 
+      act(() => result.current.send('سؤال أول'));
+      await waitFor(() => expect(result.current.status).toBe('error'));
+      expect(roles(result.current.messages)).toEqual(['user:complete', 'assistant:error']);
+
+      act(() => result.current.send('سؤال ثانٍ'));
+      await waitFor(() => expect(requests).toHaveLength(2));
+      await waitFor(() => expect(result.current.status).toBe('idle'));
+      expect(roles(result.current.messages)).toEqual([
+        'user:complete',
+        'assistant:error',
+        'user:complete',
+        'assistant:complete',
+      ]);
+      expect(result.current.messages[1]!.error).toEqual({ message: ERROR_TEXT, retryable: true });
+      expect(textOf(result.current.messages[1]!.parts)).toBe(fixtures['ar-error'].reply);
+      expect(result.current.messages[3]!.error).toBeUndefined();
+    });
+
+    it('stays in place, failed, after the next question when it failed before its first chunk', async () => {
+      failNext = true;
+      const { result } = renderHook(() => useHiwarChat({ api: '/api/chat?scenario=en-basic', throttleMs: 0 }));
+      act(() => result.current.send('first'));
+      await waitFor(() => expect(result.current.status).toBe('error'));
+
+      act(() => result.current.send('second'));
+      await waitFor(() => expect(requests).toHaveLength(2));
+      await waitFor(() => expect(result.current.status).toBe('idle'));
+      expect(roles(result.current.messages)).toEqual([
+        'user:complete',
+        'assistant:error',
+        'user:complete',
+        'assistant:complete',
+      ]);
+      expect(result.current.messages[1]).toMatchObject({
+        id: `${result.current.messages[0]!.id}-reply`,
+        parts: [],
+        error: { message: 'upstream model unavailable', retryable: true },
+      });
+    });
+
+    it('is no longer failed once retried, even when the server reuses the message id', async () => {
+      scripted.push(withId(fixtures['ar-error'].chunks, 'msg-same'), withId(fixtures['ar-basic'].chunks, 'msg-same'));
+      const { result } = renderHook(() => useHiwarChat({ api: '/api/chat?scenario=scripted', throttleMs: 0 }));
+      act(() => result.current.send('سؤال'));
+      await waitFor(() => expect(result.current.status).toBe('error'));
+
+      act(() => result.current.retry(result.current.messages[1]!.id));
+      await waitFor(() => expect(requests).toHaveLength(2));
+      await waitFor(() => expect(result.current.status).toBe('idle'));
+      expect(roles(result.current.messages)).toEqual(['user:complete', 'assistant:complete']);
+      expect(textOf(result.current.messages[1]!.parts)).toBe(fixtures['ar-basic'].reply);
+      expect(result.current.messages[1]!.error).toBeUndefined();
+    });
+
+    it('does not come back when a retry ends without any reply', async () => {
+      failNext = true;
+      scripted.push([]); // the retry's stream closes before its first chunk, without an error
+      const { result } = renderHook(() => useHiwarChat({ api: '/api/chat?scenario=scripted', throttleMs: 0 }));
+      act(() => result.current.send('hello'));
+      await waitFor(() => expect(result.current.status).toBe('error'));
+
+      act(() => result.current.retry(result.current.messages[1]!.id));
+      await waitFor(() => expect(requests).toHaveLength(2));
+      await waitFor(() => expect(result.current.status).toBe('idle'));
+      expect(roles(result.current.messages)).toEqual(['user:complete']);
+    });
+  });
+
+  describe('a reply with no content yet (carried over from T1.3)', () => {
     it('shows a reply stopped before its first chunk, and retrying it asks the same question again', async () => {
       slowStartMs = 3000;
       const { result } = renderHook(() => useHiwarChat({ api: '/api/chat?scenario=ar-basic', throttleMs: 0 }));

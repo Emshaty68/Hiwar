@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useEffect, useState } from 'react';
+import { fn } from 'storybook/test';
 import { fixtures } from '@/fixtures';
 import type { HiwarMessage } from '../core/types';
 import { Thread } from './thread';
@@ -53,7 +54,8 @@ function StreamingThread({ history, prompt, reply }: { history: HiwarMessage[]; 
 const meta = {
   title: 'Hiwar/Thread',
   component: Thread,
-  args: { messages: conversation },
+  // Retry shows under the latest reply (T2.4).
+  args: { messages: conversation, onRetry: fn() },
   argTypes: { messages: { control: 'object' } },
   decorators: [
     (Story) => (

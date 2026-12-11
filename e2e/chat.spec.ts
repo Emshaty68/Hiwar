@@ -1,6 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { fixtures, type ScenarioId } from '../fixtures';
+import { fold } from '../fixtures/fold';
+import { toHiwar } from '../registry/hiwar/adapters/ai-sdk/to-hiwar';
+import { copyText } from '../registry/hiwar/core/copy-text';
+import { firstSentence } from '../registry/hiwar/core/first-sentence';
 import { createStrings } from '../registry/hiwar/core/strings';
 import type { Locale } from '../registry/hiwar/core/types';
 import { scrollUpByWheel } from './scroll';
@@ -116,6 +120,73 @@ for (const p of pages) {
     expect(violations).toEqual([]);
   });
 }
+
+test('/ar: a failed reply stays failed; Retry, under the latest reply only, gets the whole reply', async ({ page }) => {
+  await page.goto('/ar');
+  const d = demo(page, 'ar');
+  const { prompt, reply, retry } = fixtures['ar-error'];
+  await page.getByRole('combobox', { name: 'السيناريو' }).selectOption('ar-error');
+  await expect(d.box).toHaveValue(prompt);
+  await d.box.press('Enter');
+  const first = d.replies.first();
+  await expect(first).toHaveAttribute('data-status', 'error', REPLY_TIMEOUT);
+  await expect(first).toContainText(reply);
+  await expect(first.getByText(d.strings.errorGeneric)).toBeVisible();
+
+  // A new question fails too (only a retry succeeds); the first reply stays failed, without Retry.
+  await d.box.fill(prompt);
+  await d.box.press('Enter');
+  const second = d.replies.nth(1);
+  await expect(second).toHaveAttribute('data-status', 'error', REPLY_TIMEOUT);
+  await expect(first).toHaveAttribute('data-status', 'error');
+  await expect(first.getByRole('button', { name: d.strings.copy, exact: true })).toBeVisible();
+  await expect(first.getByRole('button', { name: d.strings.retry })).toHaveCount(0);
+
+  await second.getByRole('button', { name: d.strings.retry }).click();
+  // The button went away with the failed reply; focus stays in the conversation.
+  await expect(d.conversation).toBeFocused();
+  await expect(d.replies.nth(1)).toHaveAttribute('data-status', 'complete', REPLY_TIMEOUT);
+  await expect(d.replies.nth(1)).toContainText('مكوّن بداخله تحميل بياناته أو شيفرته.');
+  await expect(d.replies.nth(1).getByText(d.strings.errorGeneric)).toHaveCount(0);
+  await expect(d.replies).toHaveCount(2);
+  await expect(first).toHaveAttribute('data-status', 'error');
+  await expect(d.announcer).toHaveText(`${d.strings.replyFinished}: ${firstSentence(retry!.reply, 'ar')}`);
+});
+
+test('/en: Retry after Stop gets the whole reply, in place of the stopped one', async ({ page }) => {
+  await page.goto('/en');
+  const d = demo(page, 'en');
+  const { firstSentence: opening, lastLine } = pages[1]!;
+  await d.box.press('Enter');
+  await expect(d.replies.first()).toContainText(opening);
+  await d.stop.click();
+  await expect(d.replies.first()).toHaveAttribute('data-status', 'stopped');
+
+  await d.replies.first().getByRole('button', { name: d.strings.retry }).click();
+  await expect(d.replies.first()).toHaveAttribute('data-status', 'complete', REPLY_TIMEOUT);
+  await expect(d.replies).toHaveCount(1);
+  await expect(d.replies.first()).toContainText(lastLine);
+  await expect(d.replies.getByText(d.strings.stopped)).toHaveCount(0);
+});
+
+test.describe('the clipboard', () => {
+  test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
+
+  test('/ar: Copy puts the reply’s markdown on the clipboard, its sources listed at the end', async ({ page }) => {
+    await page.goto('/ar');
+    const d = demo(page, 'ar');
+    await page.getByRole('combobox', { name: 'السيناريو' }).selectOption('ar-citations');
+    await d.box.press('Enter');
+    await expect(d.replies).toHaveAttribute('data-status', 'complete', REPLY_TIMEOUT);
+
+    await d.replies.getByRole('button', { name: d.strings.copy, exact: true }).click();
+    await expect(d.replies.getByRole('status')).toHaveText(d.strings.copied);
+    const [message] = toHiwar([await fold(fixtures['ar-citations'].chunks)], { status: 'ready' });
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    // Windows' clipboard hands text back with CRLF line ends.
+    expect(copied.replaceAll('\r\n', '\n')).toBe(copyText(message!.parts, d.strings));
+  });
+});
 
 test.describe('a short window', () => {
   // A finished turn already overflows the thread, so it can scroll as soon as the next reply starts.

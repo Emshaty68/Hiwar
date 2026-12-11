@@ -21,6 +21,13 @@ export interface ToHiwarOptions {
    * answer. useChat never adds a message for such a reply, so the hook records it this way.
    */
   stoppedBeforeStart?: ReadonlySet<string>;
+  /**
+   * Assistant messages whose request failed (from `onFinish({ isError })`), with the error.
+   * useChat forgets its error with the next request; these replies stay failed (T2.4).
+   */
+  failed?: ReadonlyMap<string, Error | undefined>;
+  /** Replies that failed before their first chunk, by the id of the user message they answer. */
+  failedBeforeStart?: ReadonlyMap<string, Error | undefined>;
 }
 
 /** Parts Hiwar intentionally doesn't render in v1 (ARCHITECTURE.md §4). */
@@ -32,7 +39,7 @@ const IGNORED_PART_TYPES = new Set(['step-start', 'reasoning', 'reasoning-file',
  * before it, or failed before it, toHiwar adds an empty message after the user's (T1.5).
  */
 export function toHiwar(messages: readonly UIMessage[], options: ToHiwarOptions): HiwarMessage[] {
-  const { status, error, stoppedIds, stoppedBeforeStart } = options;
+  const { status, error, stoppedIds, stoppedBeforeStart, failed, failedBeforeStart } = options;
   const last = messages.at(-1);
   const result: HiwarMessage[] = [];
 
@@ -41,10 +48,14 @@ export function toHiwar(messages: readonly UIMessage[], options: ToHiwarOptions)
 
     const isLast = message === last;
     let messageStatus: HiwarStatus = 'complete';
+    let messageError = error;
     if (message.role === 'assistant') {
       if (stoppedIds?.has(message.id)) messageStatus = 'stopped';
       else if (isLast && (status === 'streaming' || status === 'submitted')) messageStatus = 'streaming';
-      else if (isLast && status === 'error') messageStatus = 'error';
+      else if (failed?.has(message.id)) {
+        messageStatus = 'error';
+        messageError = failed.get(message.id);
+      } else if (isLast && status === 'error') messageStatus = 'error';
     }
 
     result.push({
@@ -52,18 +63,22 @@ export function toHiwar(messages: readonly UIMessage[], options: ToHiwarOptions)
       role: message.role,
       status: messageStatus,
       parts: toParts(message),
-      ...(messageStatus === 'error' && { error: toError(error) }),
+      ...(messageStatus === 'error' && { error: toError(messageError) }),
     });
 
     if (message.role === 'user' && messages[index + 1]?.role !== 'assistant') {
-      const replyStatus = emptyReplyStatus(isLast, status, stoppedBeforeStart?.has(message.id) ?? false);
-      if (replyStatus) {
+      const reply = emptyReply(isLast, status, error, {
+        stopped: stoppedBeforeStart?.has(message.id) ?? false,
+        failed: failedBeforeStart?.has(message.id) ?? false,
+        error: failedBeforeStart?.get(message.id),
+      });
+      if (reply) {
         result.push({
           id: `${message.id}-reply`,
           role: 'assistant',
-          status: replyStatus,
+          status: reply.status,
           parts: [],
-          ...(replyStatus === 'error' && { error: toError(error) }),
+          ...(reply.status === 'error' && { error: toError(reply.error) }),
         });
       }
     }
@@ -71,12 +86,22 @@ export function toHiwar(messages: readonly UIMessage[], options: ToHiwarOptions)
   return result;
 }
 
-/** The status of the reply to a user message that has no assistant message after it, if it has a reply. */
-function emptyReplyStatus(isLast: boolean, status: ChatStatus, stoppedBeforeStart: boolean): HiwarStatus | undefined {
-  // The current request decides for the last message, so a retry shows as waiting straight away.
-  if (isLast && (status === 'submitted' || status === 'streaming')) return 'streaming';
-  if (isLast && status === 'error') return 'error';
-  return stoppedBeforeStart ? 'stopped' : undefined;
+/**
+ * The reply to a user message that has no assistant message after it, if it has one: the current
+ * request decides for the last message, so a retry shows as waiting straight away; an earlier
+ * reply shows how it ended, if it was stopped or failed before its first chunk.
+ */
+function emptyReply(
+  isLast: boolean,
+  status: ChatStatus,
+  chatError: Error | undefined,
+  ended: { stopped: boolean; failed: boolean; error: Error | undefined },
+): { status: HiwarStatus; error?: Error } | undefined {
+  if (isLast && (status === 'submitted' || status === 'streaming')) return { status: 'streaming' };
+  if (isLast && status === 'error') return { status: 'error', error: chatError };
+  if (ended.stopped) return { status: 'stopped' };
+  if (ended.failed) return { status: 'error', error: ended.error };
+  return undefined;
 }
 
 function toError(error: Error | undefined): NonNullable<HiwarMessage['error']> {

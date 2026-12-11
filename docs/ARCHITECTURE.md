@@ -14,13 +14,15 @@ hiwar/
 │  │  ├─ direction.ts         detectDirection / strongDirection: majority of strong chars, ignores code/URLs
 │  │  ├─ format.ts            Intl helpers: numbers (Latin digits by default), dates, file sizes, plurals
 │  │  ├─ first-sentence.ts    a reply's first sentence as plain text, announced when it ends (AUDIT M11)
+│  │  ├─ copy-text.ts         what Copy puts on the clipboard: a reply's markdown, then its sources (T2.4)
+│  │  ├─ safe-href.ts         http(s) or nothing: the one rule for a source's address becoming a link
 │  │  └─ strings.ts           UI strings for ar / en
 │  ├─ ui/                     ← React components; props in, callbacks out; no AI SDK import
 │  │  ├─ hiwar-provider.tsx   locale, dir, strings, Radix DirectionProvider
 │  │  ├─ thread.tsx           scroll container (use-stick-to-bottom), Jump to latest, empty state, live region
 │  │  ├─ message.tsx          user bubble or assistant document; status line (waiting / stopped / error);
 │  │  │                       memoised by content, so only the streaming message re-renders (AUDIT M8)
-│  │  ├─ message-actions.tsx  copy, retry, edit
+│  │  ├─ message-actions.tsx  the row under a reply: Copy, Retry (latest reply only), sources chip (T2.4)
 │  │  ├─ markdown.tsx         Streamdown wrapper: dir="auto" + per-element dir plugin, code plugin config,
 │  │  │                       citation plugin, image placeholder, accessible link dialog, translations
 │  │  ├─ code-highlighting.ts Shiki (@streamdown/code) with Hiwar's theme of CSS variables; markdown.tsx
@@ -32,7 +34,8 @@ hiwar/
 │  │  │                       CitationMarker when the message has source n, else as the text (AUDIT M7)
 │  │  ├─ tool-call-card.tsx
 │  │  ├─ approval-card.tsx
-│  │  ├─ citation.tsx         CitationMarker + CitationPreview (Radix popover), SourceList under a reply
+│  │  ├─ citation.tsx         CitationMarker + CitationPreview (Radix popover), SourcesButton (the chip)
+│  │  │                       and the SourceList it opens under a reply
 │  │  ├─ composer.tsx         auto-growing textarea (dir from detectDirection), Enter / Shift+Enter / IME,
 │  │  │                       send ↔ stop; attach comes in T4.2
 │  │  └─ attachments.tsx      chips, previews, validation
@@ -88,6 +91,8 @@ Also in `core/` since T1.1:
 - `format.ts`: `formatNumber`, `formatFileSize` (Arabic always long unit names: the short ones are "م.ب"; English short except bytes), `pluralCategory`, `localeTag` (always pins `-u-nu-latn` or `-u-nu-arab`: plain `ar-EG`/`ar-SA` default to Arabic-Indic digits).
 - `strings.ts`: `createStrings(locale, { numberingSystem, overrides })` → all UI strings, with plural-aware counts.
 - `first-sentence.ts` (T1.5): `firstSentence(markdown, locale)`, the first sentence as plain text (markup, code blocks and tables left out), which the Thread's live region announces with "Reply finished".
+- `copy-text.ts` (T2.4): `copyText(parts, strings)`, what Copy puts on the clipboard: the reply's text parts as written (markdown), a blank line apart, then its sources as a numbered list under "2 sources:" / "مصدران:", each a markdown link when its address is http(s).
+- `safe-href.ts` (T2.3, moved to core in T2.4): `safeHref(url)`, the URL when it is http(s), else nothing. Both the source list and Copy use it, so nothing else ever becomes a link.
 
 ```ts
 export type Dir = 'ltr' | 'rtl';
@@ -146,13 +151,14 @@ Deliberately left out of v1: reasoning parts, custom `data-*` parts, per-message
 |---|---|
 | Throttle re-renders while streaming | `throttle` (ms). Not `experimental_throttle`. Hiwar default 50. |
 | Know a reply was stopped | `onFinish({ message, messages, isAbort })` → message status `stopped`. Stopped before its first chunk, `message` isn't in `messages`: the hook records the question it answers instead. Retry and edit forget both for the replies they replace |
+| Know a reply failed (T2.4) | `onFinish({ isError })` → message status `error`, with the error `onError(error)` gave just before. Recorded the same two ways as a stop, and forgotten the same way. `useChat` keeps only its latest error and clears it with the next request, so without this a reply that failed mid-way looked complete after the next question, and one that failed before its first chunk disappeared |
 | Retry | `regenerate({ messageId? })` |
 | Edit a user message | `sendMessage({ text, messageId })` replaces it and regenerates |
 | Approve / reject | `addToolApprovalResponse({ id, approved, reason? })` |
 | Continue after a decision | `sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses` |
 | Chat status | `'submitted' \| 'streaming' \| 'ready' \| 'error'` → `HiwarChat.status` `streaming` / `idle` / `error` |
 
-**Replies with nothing to show yet (T1.5).** `useChat` adds a reply's message only with its first chunk. So that every state has a message to show on, `toHiwar` adds an empty assistant message (id `<question id>-reply`, no parts) after the last question while the first chunk is awaited (`streaming`) or when the request failed before any reply (`error`), and after any question whose reply was stopped before it began (`stopped`). `retry(id)` on one of these retries the question it answers. The contract is written on `HiwarChat.messages` in `core/types.ts`, so the SSE adapter (§6) must keep it too.
+**Replies with nothing to show yet (T1.5).** `useChat` adds a reply's message only with its first chunk. So that every state has a message to show on, `toHiwar` adds an empty assistant message (id `<question id>-reply`, no parts) after the last question while the first chunk is awaited (`streaming`) or when the request failed before any reply (`error`), and after any question whose reply was stopped (`stopped`) or failed (`error`, with its error, T2.4) before it began. `retry(id)` on one of these retries the question it answers. The contract is written on `HiwarChat.messages` in `core/types.ts`, so the SSE adapter (§6) must keep it too.
 
 ## 5. Direction and language
 
@@ -223,7 +229,7 @@ export interface HiwarChat {
 
 A fixture is one scripted reply, stored as AI SDK UI message stream chunks (`fixtures/*.ts`), plus metadata (name, locale, what it tests).
 
-- **Demo / e2e:** `POST /api/chat?scenario=<id>&delay=<ms>` (`app/api/chat/route.ts`) replays the chunks with the AI SDK's `simulateReadableStream` + `createUIMessageStreamResponse`, so the real `useChat` → adapter → UI path is exercised. `delay` is 0–2000 ms (default 0); unknown scenario or bad delay → 400 with the list of scenarios. Each reply gets its own message id, `msg-<scenario>-<random>` (T1.7); the demo page asks for `delay=80`. The request body is ignored until T3.2.
+- **Demo / e2e:** `POST /api/chat?scenario=<id>&delay=<ms>` (`app/api/chat/route.ts`) replays the chunks with the AI SDK's `simulateReadableStream` + `createUIMessageStreamResponse`, so the real `useChat` → adapter → UI path is exercised. `delay` is 0–2000 ms (default 0); unknown scenario or bad delay → 400 with the list of scenarios. Each reply gets its own message id, `msg-<scenario>-<random>` (T1.7); the demo page asks for `delay=80`. Of the request body only `trigger` is read (T2.4): a retry (`regenerate-message`) replays the fixture's `retry` when it has one, so `ar-error` fails when asked and succeeds when retried. T3.2 reads the messages too.
 - **Stories / unit tests:** `fixtures/fold.ts` folds the same chunks with the AI SDK's `readUIMessageStream` into the final `UIMessage`; `fold(chunks, { upTo: n })` gives a mid-stream snapshot. The adapter (T1.3) turns that into a `HiwarMessage`.
 - **Visual:** the story `Hiwar/Fixtures` (`fixtures/fixtures.stories.tsx`) shows each fixture as the demo does once the reply has ended: the question, then the reply, folded and mapped by `toHiwar`, with status `error` when the chunks end in an `error` chunk (as `useChat` ends such a reply). `e2e/visual/` takes a screenshot of it per direction (T2.2, WORKFLOW.md "Visual tests"). The story lives in `fixtures/` because `ui/` may not import the adapter. Until T2.3, T3.1 and T3.2, `Message` shows text parts only, so the citation, tool and approval fixtures show their text alone.
 - **Building fixtures:** `fixtures/build.ts`. `textReplyChunks()` produces the protocol sequence of a text-only reply (start → start-step → text-start → text-delta… → text-end → finish-step → finish) with fixed-size deltas, split by code point. For fixtures that write their steps out, `textChunks()` gives one text part (text-start → deltas → text-end) and `toolInputChunks()` one tool call's input (tool-input-start → tool-input-delta… → tool-input-available). `fixtures.test.ts` checks that every fixture follows the protocol: `start` first with the message id `msg-<id>`, steps and text parts opened and closed in order, `finish` last (`error` for `ar-error`).
@@ -240,7 +246,7 @@ A fixture is one scripted reply, stored as AI SDK UI message stream chunks (`fix
 | Tool call (error) | `en-tool-error` | `getDeploymentStatus` fails (`tool-output-error`), then the reply explains | T2.2 |
 | Approval | `ar-approval` | `deleteDrafts` waits for approval (`tool-approval-request`) | T2.2 |
 | Citations | `ar-citations` | Two `source-url` parts, and `[1]`, `[1][2]`, `[2]` in the text | T2.2 |
-| Error mid-stream | `ar-error` | Text that stops mid-sentence, then an `error` chunk | T2.2 |
+| Error mid-stream | `ar-error` | Text that stops mid-sentence, then an `error` chunk; its `retry` is the whole reply (T2.4) | T2.2 |
 | Unclosed code fence | `ar-unclosed-fence` | A `tsx` block whose fence never closes, finished with `finishReason: 'length'` | T2.2 |
 
 ## 8. Distribution

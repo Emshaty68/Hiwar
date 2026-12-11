@@ -80,7 +80,8 @@ export interface HiwarChat {
   /**
    * The conversation. Every reply has an assistant message from the moment it is requested:
    * before its first chunk that message has no parts and status `streaming`, and it stays
-   * (still empty) as `stopped` or `error` if the reply ends before any content.
+   * (still empty) as `stopped` or `error` if the reply ends before any content. A reply that was
+   * stopped or failed keeps that status, and its error, after later replies (T2.4).
    */
   messages: HiwarMessage[];
   status: 'idle' | 'streaming' | 'error';

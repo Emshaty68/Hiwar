@@ -145,7 +145,8 @@ describe('Message · sources (T2.3)', () => {
 
   it('shows no chip, and no markers, for a reply without sources', () => {
     renderIn('ar', <Message message={reply('complete', 'نص [1].')} />);
-    expect(screen.queryByRole('button')).toBeNull();
+    // Copy is the only button: no chip ("مصدر واحد", "مصدران"…) and no marker ("المصدر 1").
+    expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'نسخ' })]);
     expect(screen.getByText('نص [1].')).toBeInTheDocument();
   });
 });

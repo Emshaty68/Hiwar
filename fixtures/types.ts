@@ -20,4 +20,9 @@ export interface Fixture {
    */
   reply: string;
   chunks: UIMessageChunk[];
+  /**
+   * What a retry of the reply replays instead (useChat's `regenerate`), with its text. Only
+   * ar-error has one: its retry succeeds, so Retry can be seen recovering a failed reply (T2.4).
+   */
+  retry?: { reply: string; chunks: UIMessageChunk[] };
 }

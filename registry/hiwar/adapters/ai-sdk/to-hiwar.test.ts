@@ -69,6 +69,24 @@ describe('toHiwar · message status', () => {
     expect(out[1]!.error).toBeUndefined();
   });
 
+  it('keeps a failed reply failed, with its own error, once useChat has moved on', () => {
+    const out = toHiwar(thread, { status: 'ready', failed: new Map([['a1', new Error('upstream timeout')]]) });
+    expect(out.map((m) => [m.id, m.status])).toEqual([
+      ['u1', 'complete'],
+      ['a1', 'error'],
+      ['u2', 'complete'],
+      ['a2', 'complete'],
+    ]);
+    expect(out[1]!.error).toEqual({ message: 'upstream timeout', retryable: true });
+    expect(out[3]!.error).toBeUndefined();
+  });
+
+  it('shows a failed reply as streaming while a new request continues it', () => {
+    const out = toHiwar(thread, { status: 'streaming', failed: new Map([['a2', new Error('upstream timeout')]]) });
+    expect(out.at(-1)!.status).toBe('streaming');
+    expect(out.at(-1)!.error).toBeUndefined();
+  });
+
   it('drops system messages', () => {
     const system: UIMessage = { id: 's', role: 'system', parts: [{ type: 'text', text: 'be nice' }] };
     expect(toHiwar([system, user('u1', 'q')], { status: 'ready' }).map((m) => m.id)).toEqual(['u1']);
@@ -104,9 +122,23 @@ describe('toHiwar · replies with no message from useChat yet', () => {
     ]);
   });
 
+  it('adds an empty "error" reply, with its error, after a question whose reply failed before it began, anywhere in the thread', () => {
+    const thread = [user('u1', 'q1'), user('u2', 'q2'), assistant('a2', [{ type: 'text', text: 'answer' }])];
+    const out = toHiwar(thread, { status: 'ready', failedBeforeStart: new Map([['u1', new Error('Failed to fetch')]]) });
+    expect(out.map((m) => [m.id, m.role, m.status])).toEqual([
+      ['u1', 'user', 'complete'],
+      ['u1-reply', 'assistant', 'error'],
+      ['u2', 'user', 'complete'],
+      ['a2', 'assistant', 'complete'],
+    ]);
+    expect(out[1]!.error).toEqual({ message: 'Failed to fetch', retryable: true });
+  });
+
   it('lets the current request decide for the last question: a retry shows as waiting at once', () => {
     const out = toHiwar([user('u1', 'q')], { status: 'submitted', stoppedBeforeStart: new Set(['u1']) });
     expect(out[1]).toEqual(emptyReply('u1-reply', 'streaming'));
+    const afterFailure = toHiwar([user('u1', 'q')], { status: 'submitted', failedBeforeStart: new Map([['u1', undefined]]) });
+    expect(afterFailure[1]).toEqual(emptyReply('u1-reply', 'streaming'));
   });
 
   it('adds nothing when a reply follows, or when nothing was asked of the last question', () => {
