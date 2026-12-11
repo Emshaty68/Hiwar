@@ -20,7 +20,7 @@ export async function fold(chunks: readonly UIMessageChunk[], options: { upTo?: 
   return last;
 }
 
-/** Concatenated text of all text parts, handy in tests. */
+/** The text of all text parts, with a blank line between parts (as in `Fixture.reply`). Handy in tests. */
 export function textOf(message: UIMessage): string {
-  return message.parts.map((part) => (part.type === 'text' ? part.text : '')).join('');
+  return message.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n\n');
 }

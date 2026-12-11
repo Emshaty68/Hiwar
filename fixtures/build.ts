@@ -1,13 +1,14 @@
 import type { UIMessageChunk } from 'ai';
 
 /**
- * Builds the chunk sequence for a text-only reply, following the UI message stream protocol
- * (node_modules/ai/docs/04-ai-sdk-ui/50-stream-protocol.mdx):
- * start → start-step → text-start → text-delta… → text-end → finish-step → finish.
+ * Builds fixture chunks that follow the UI message stream protocol
+ * (node_modules/ai/docs/04-ai-sdk-ui/50-stream-protocol.mdx).
  *
- * Text is split into fixed-size deltas by code point (never inside a surrogate pair),
- * so a fixture always streams the same way.
+ * Text and tool input are split into fixed-size deltas by code point (never inside a
+ * surrogate pair), so a fixture always streams the same way.
  */
+
+/** A text-only reply: start → start-step → text-start → text-delta… → text-end → finish-step → finish. */
 export function textReplyChunks(options: {
   messageId: string;
   text: string;
@@ -18,11 +19,39 @@ export function textReplyChunks(options: {
   return [
     { type: 'start', messageId },
     { type: 'start-step' },
-    { type: 'text-start', id: textId },
-    ...splitIntoDeltas(text, deltaSize).map((delta): UIMessageChunk => ({ type: 'text-delta', id: textId, delta })),
-    { type: 'text-end', id: textId },
+    ...textChunks(textId, text, deltaSize),
     { type: 'finish-step' },
     { type: 'finish' },
+  ];
+}
+
+/** One text part: text-start → text-delta… → text-end. */
+export function textChunks(id: string, text: string, deltaSize = 6): UIMessageChunk[] {
+  return [
+    { type: 'text-start', id },
+    ...splitIntoDeltas(text, deltaSize).map((delta): UIMessageChunk => ({ type: 'text-delta', id, delta })),
+    { type: 'text-end', id },
+  ];
+}
+
+/**
+ * A tool call's input as a model streams it: tool-input-start → tool-input-delta… (the input's
+ * JSON, in pieces) → tool-input-available. What follows (output, error or approval request)
+ * is up to the fixture.
+ */
+export function toolInputChunks(options: {
+  toolCallId: string;
+  toolName: string;
+  input: unknown;
+  deltaSize?: number;
+}): UIMessageChunk[] {
+  const { toolCallId, toolName, input, deltaSize = 12 } = options;
+  return [
+    { type: 'tool-input-start', toolCallId, toolName },
+    ...splitIntoDeltas(JSON.stringify(input), deltaSize).map(
+      (inputTextDelta): UIMessageChunk => ({ type: 'tool-input-delta', toolCallId, inputTextDelta }),
+    ),
+    { type: 'tool-input-available', toolCallId, toolName, input },
   ];
 }
 

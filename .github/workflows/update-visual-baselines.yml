@@ -1,0 +1,104 @@
+name: Update visual baselines
+
+# Renders every fixture on Linux, as CI's visual job does, and commits the screenshots to the
+# branch: the Linux baselines that job compares with (D10, docs/WORKFLOW.md "Visual tests").
+#
+# Two manual ways to run it:
+# - on a pull request: add the label "update-visual-baselines" (works before this file is on main);
+# - on any other branch: Actions → Update visual baselines → Run workflow (once this file is on main).
+#
+# The job that builds and runs the repository's code can only read. The job that pushes runs
+# none of it, and commits nothing but PNG files under e2e/__screenshots__/linux.
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: visual-baselines-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+env:
+  BRANCH: ${{ github.head_ref || github.ref_name }}
+  BASELINES: e2e/__screenshots__/linux
+  LABEL: update-visual-baselines
+
+jobs:
+  render:
+    name: Render the fixtures (Linux)
+    # Never on main (baselines change through pull requests), never for a pull request from a fork.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref_name != 'main') ||
+      (github.event.label.name == 'update-visual-baselines' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.BRANCH }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm build-storybook
+      - run: pnpm exec playwright install --with-deps chromium
+      # From an empty folder, so the screenshots of fixtures that no longer exist go away too.
+      - run: rm -rf "$BASELINES" && pnpm visual:baseline
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-baselines
+          path: e2e/__screenshots__/linux/
+          if-no-files-found: error
+          retention-days: 7
+
+  commit:
+    name: Commit the baselines to the branch
+    needs: render
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the screenshots
+      actions: write # start CI on that commit
+      pull-requests: write # take the label off again
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.BRANCH }}
+      - run: rm -rf "$BASELINES"
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-baselines
+          path: e2e/__screenshots__/linux/
+      - name: Commit and push the screenshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if find "$BASELINES" -type f ! -name '*.png' | grep -q .; then
+            echo "::error::The artifact holds files that are not PNG screenshots."
+            exit 1
+          fi
+          git add --all -- "$BASELINES"
+          if [ -n "$(git status --porcelain --untracked-files=all -- . ":(exclude)$BASELINES")" ]; then
+            echo "::error::Something outside $BASELINES changed."
+            exit 1
+          fi
+          if git diff --cached --quiet; then
+            echo "The Linux baselines are already up to date."
+          else
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit --quiet -m 'test(visual): update the Linux baselines'
+            git push origin "HEAD:refs/heads/$BRANCH"
+            # A push made with this workflow's token starts no workflow, so start CI on the commit.
+            gh workflow run ci.yml --ref "$BRANCH" ||
+              echo "::warning::The screenshots are pushed, but CI did not start on them. Push another commit to run it."
+          fi
+          if [ -n "$PR" ]; then gh pr edit "$PR" --remove-label "$LABEL"; fi
