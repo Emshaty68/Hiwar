@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Lets "Update visual baselines" run CI on the commit it pushes: GitHub starts no workflow
+  # for a push made with a workflow's own token.
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -50,5 +53,28 @@ jobs:
         if: failure()
         with:
           name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+  visual:
+    name: Visual (fixture screenshots, Linux)
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build # Playwright starts both servers, even for the screenshots
+      - run: pnpm build-storybook # the screenshots are of the built Storybook's fixture gallery
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm visual # compares with the committed baselines in e2e/__screenshots__/linux (D10)
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: visual-report # expected, actual and diff images (docs/WORKFLOW.md "Visual tests")
           path: playwright-report/
           retention-days: 7

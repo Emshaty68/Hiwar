@@ -13,17 +13,28 @@ export default defineConfig({
   use: {
     trace: 'retain-on-failure',
   },
+  // Screenshots are per platform (D10): CI compares with e2e/__screenshots__/linux (committed),
+  // your machine with its own folder (git-ignored). docs/WORKFLOW.md "Visual tests".
+  snapshotPathTemplate: '{testDir}/__screenshots__/{platform}/{testFilePath}/{arg}{ext}',
+  // CI never writes a missing baseline: Linux baselines come from the "Update visual baselines" workflow.
+  updateSnapshots: isCI ? 'none' : 'default',
   // Chromium only until T4.3 adds a mobile project (docs/WORKFLOW.md).
   projects: [
     {
       name: 'app',
-      testIgnore: /storybook[\\/]/,
+      testIgnore: [/storybook[\\/]/, /visual[\\/]/],
       use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${APP_PORT}` },
     },
     {
       // Component-level checks (tokens, a11y) against the built Storybook.
       name: 'storybook',
       testMatch: /storybook[\\/].*\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${STORYBOOK_PORT}` },
+    },
+    {
+      // Screenshots of the fixture gallery (T2.2). Not part of `pnpm e2e`: run `pnpm visual`.
+      name: 'visual',
+      testMatch: /visual[\\/].*\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${STORYBOOK_PORT}` },
     },
   ],

@@ -31,6 +31,9 @@ async function freshMarkdown() {
 }
 
 const en = createStrings('en');
+// Shiki itself loads for real. With nothing cached, as on every CI run, that can take longer than
+// Vitest's 5 s default: every wait on it allows LOAD_MS, and each test a little more than that.
+const LOAD_MS = 15_000;
 const reply = 'Here it is:\n\n```ts\nconst id = 1; // an id\n```';
 const commentColour = (container: HTMLElement) =>
   [...container.querySelectorAll<HTMLElement>('code > span > span')]
@@ -55,20 +58,20 @@ describe('code highlighting loads lazily (T2.1)', () => {
       </Markdown>,
     );
     await waitFor(() => expect(loads.count).toBe(1));
-    await waitFor(() => expect(commentColour(container)).toBe('var(--muted-foreground)'), { timeout: 15_000 });
-  });
+    await waitFor(() => expect(commentColour(container)).toBe('var(--muted-foreground)'), { timeout: LOAD_MS });
+  }, LOAD_MS + 5_000);
 
   it('if loading fails, the code stays plain and the next reply with code tries again', async () => {
     const Markdown = await freshMarkdown();
     loads.failing = 1;
     const first = render(<Markdown strings={en}>{reply}</Markdown>);
-    await waitFor(() => expect(loads.failing).toBe(0));
+    await waitFor(() => expect(loads.failing).toBe(0), { timeout: LOAD_MS }); // the first load, when this test runs alone
     await new Promise((resolve) => setTimeout(resolve)); // let the failure land
     expect(commentColour(first.container), 'not highlighted').toBeUndefined();
     expect(first.container.querySelector('code')?.textContent).toContain('const id = 1; // an id');
     first.unmount();
 
     const { container } = render(<Markdown strings={en}>{reply}</Markdown>);
-    await waitFor(() => expect(commentColour(container)).toBe('var(--muted-foreground)'), { timeout: 15_000 });
-  });
+    await waitFor(() => expect(commentColour(container)).toBe('var(--muted-foreground)'), { timeout: LOAD_MS });
+  }, LOAD_MS + 5_000);
 });

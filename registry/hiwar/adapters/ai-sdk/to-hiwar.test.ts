@@ -18,8 +18,11 @@ describe('toHiwar · fixtures', () => {
     expect(a!.id).toBe(`msg-${id}`);
     expect(a!.role).toBe('assistant');
     expect(a!.status).toBe('complete');
-    // step-start is dropped; only the text part remains
-    expect(a!.parts).toEqual([{ type: 'text', text: fixture.reply }]);
+    // step-start is dropped: what remains is the reply's text, plus the tool and source parts of the
+    // fixtures that have them (fixtures.test.ts checks those part by part).
+    const stray = a!.parts.map((part) => part.type as string).filter((type) => !['text', 'tool', 'source'].includes(type));
+    expect(stray).toEqual([]);
+    expect(a!.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n\n')).toBe(fixture.reply);
   });
 
   it('a mid-stream fold is "streaming" while useChat is streaming', async () => {

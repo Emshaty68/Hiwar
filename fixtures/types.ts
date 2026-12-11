@@ -13,7 +13,11 @@ export interface Fixture {
   title: string;
   /** The user message that leads to this reply. */
   prompt: string;
-  /** The full reply text, for assertions. */
+  /**
+   * The reply's text, for assertions: every text part, with a blank line between parts
+   * (a reply that calls a tool has text before and after it). A reply that fails has only
+   * the text that arrived before the error.
+   */
   reply: string;
   chunks: UIMessageChunk[];
 }

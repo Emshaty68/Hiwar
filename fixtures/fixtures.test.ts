@@ -1,8 +1,12 @@
 // @vitest-environment node
+import type { UIMessage, UIMessageChunk } from 'ai';
 import { describe, expect, it } from 'vitest';
-import { splitIntoDeltas, textReplyChunks } from './build';
+import { toHiwar } from '../registry/hiwar/adapters/ai-sdk/to-hiwar';
+import { detectDirection } from '../registry/hiwar/core/direction';
+import type { HiwarMessage, HiwarPart } from '../registry/hiwar/core/types';
+import { splitIntoDeltas, textReplyChunks, toolInputChunks } from './build';
 import { fold, textOf } from './fold';
-import { fixtures, getFixture, scenarioIds } from './index';
+import { fixtures, getFixture, type ScenarioId, scenarioIds } from './index';
 
 describe('splitIntoDeltas', () => {
   it('splits by code point and keeps the text intact', () => {
@@ -25,10 +29,35 @@ describe('textReplyChunks', () => {
   });
 });
 
+describe('toolInputChunks', () => {
+  it('streams the input as JSON in pieces, then gives it whole', () => {
+    const input = { query: 'دالة التنظيف', limit: 2 };
+    const chunks = toolInputChunks({ toolCallId: 'c1', toolName: 'search', input, deltaSize: 5 });
+    expect(chunks[0]).toEqual({ type: 'tool-input-start', toolCallId: 'c1', toolName: 'search' });
+    expect(chunks.at(-1)).toEqual({ type: 'tool-input-available', toolCallId: 'c1', toolName: 'search', input });
+    const deltas = chunks.slice(1, -1).map((c) => (c.type === 'tool-input-delta' ? c.inputTextDelta : ''));
+    expect(deltas.length).toBeGreaterThan(1);
+    expect(deltas.join('')).toBe(JSON.stringify(input));
+  });
+});
+
 describe('fixtures', () => {
-  it('registers every fixture under its own id', () => {
+  it('registers every fixture under its own id, in the order of ARCHITECTURE.md §7', () => {
     for (const id of scenarioIds) expect(fixtures[id].id).toBe(id);
-    expect(scenarioIds).toEqual(['ar-basic', 'en-basic', 'ar-code']);
+    expect(scenarioIds).toEqual([
+      'ar-basic',
+      'en-basic',
+      'ar-code',
+      'ar-latin-start',
+      'ar-table',
+      'ar-nested-list',
+      'ar-tool',
+      'en-tool-error',
+      'ar-approval',
+      'ar-citations',
+      'ar-error',
+      'ar-unclosed-fence',
+    ]);
   });
 
   it('looks up known ids only', () => {
@@ -49,6 +78,138 @@ describe('fixtures', () => {
     const a = await fold(fixtures[id].chunks);
     const b = await fold(fixtures[id].chunks);
     expect(b).toEqual(a);
+  });
+
+  it.each(scenarioIds)('%s follows the stream protocol', (id) => {
+    const { chunks } = fixtures[id];
+    expect(chunks[0]).toEqual({ type: 'start', messageId: `msg-${id}` });
+    // Only the failing fixture ends without "finish": its last chunk is the error.
+    expect(chunks.at(-1)?.type).toBe(id === 'ar-error' ? 'error' : 'finish');
+    expect(protocolErrors(chunks, { open: id === 'ar-error' })).toEqual([]);
+  });
+});
+
+/**
+ * What breaks the protocol's nesting: steps open and close in turn, a text or tool input only
+ * inside a step, every text that starts ends and every tool input that starts becomes available
+ * (unless the stream is cut off: `open`). The AI SDK would rebuild a tool's input from its
+ * deltas alone, so a missing tool-input-available shows nowhere else.
+ */
+function protocolErrors(chunks: readonly UIMessageChunk[], { open }: { open: boolean }): string[] {
+  const errors: string[] = [];
+  let inStep = false;
+  const texts = new Set<string>();
+  const inputs = new Set<string>();
+  chunks.forEach((chunk, i) => {
+    const where = `${chunk.type} at ${i}`;
+    if (chunk.type === 'start-step') {
+      if (inStep) errors.push(`${where}: step already open`);
+      inStep = true;
+    } else if (chunk.type === 'finish-step') {
+      if (!inStep) errors.push(`${where}: no step open`);
+      if (texts.size) errors.push(`${where}: text still open`);
+      if (inputs.size) errors.push(`${where}: tool input still streaming`);
+      inStep = false;
+    } else if (chunk.type === 'finish') {
+      if (inStep) errors.push(`${where}: step still open`);
+    } else if (chunk.type === 'start' || chunk.type === 'error') {
+      // start comes first; error can come at any point
+    } else if (!inStep) {
+      errors.push(`${where}: outside a step`);
+    }
+    if (chunk.type === 'text-start') texts.add(chunk.id);
+    if (chunk.type === 'text-delta' && !texts.has(chunk.id)) errors.push(`${where}: text not started`);
+    if (chunk.type === 'text-end' && !texts.delete(chunk.id)) errors.push(`${where}: text not started`);
+    if (chunk.type === 'tool-input-start') inputs.add(chunk.toolCallId);
+    if (chunk.type === 'tool-input-delta' && !inputs.has(chunk.toolCallId)) errors.push(`${where}: tool input not started`);
+    if (chunk.type === 'tool-input-available') inputs.delete(chunk.toolCallId);
+  });
+  if (!open && texts.size) errors.push(`text never ended: ${[...texts].join(', ')}`);
+  if (!open && inputs.size) errors.push(`tool input never completed: ${[...inputs].join(', ')}`);
+  return errors;
+}
+
+/** The reply as Hiwar's UI gets it: folded by the AI SDK, then mapped by the adapter. */
+async function hiwarReply(id: ScenarioId): Promise<HiwarMessage> {
+  const reply: UIMessage = await fold(fixtures[id].chunks);
+  const failure = fixtures[id].chunks.find((c) => c.type === 'error');
+  const [message] = toHiwar([reply], failure ? { status: 'error', error: new Error(failure.errorText) } : { status: 'ready' });
+  return message!;
+}
+
+const partTypes = (parts: readonly HiwarPart[]) => parts.map((p) => (p.type === 'tool' ? `tool:${p.state}` : p.type));
+
+describe('what each new fixture gives the UI', () => {
+  it('ar-latin-start: every line starts with an English word and is still RTL', () => {
+    const lines = fixtures['ar-latin-start'].reply.split('\n').filter(Boolean);
+    expect(lines.length).toBeGreaterThanOrEqual(5);
+    for (const line of lines) {
+      const firstLetter = line.match(/\p{L}/u)?.[0] ?? '';
+      expect(firstLetter, line).toMatch(/[A-Za-z]/);
+      expect(detectDirection(line), line).toBe('rtl');
+    }
+  });
+
+  it('ar-table: a header, its separator and three rows', () => {
+    const rows = fixtures['ar-table'].reply.split('\n').filter((line) => line.startsWith('|'));
+    expect(rows).toHaveLength(5);
+    expect(rows.some((row) => /^\| [A-Za-z ]+ \|/.test(row))).toBe(true); // a cell that is all English
+  });
+
+  it('ar-nested-list: lists nested three levels deep', () => {
+    const indents = new Set(fixtures['ar-nested-list'].reply.split('\n').map((line) => line.match(/^ */)![0].length));
+    expect([...indents].sort()).toEqual([0, 3, 5]);
+  });
+
+  it('ar-tool: text, a tool call that is done, then more text', async () => {
+    const message = await hiwarReply('ar-tool');
+    expect(message.status).toBe('complete');
+    expect(partTypes(message.parts)).toEqual(['text', 'tool:done', 'text']);
+    expect(message.parts[1]).toMatchObject({
+      name: 'searchLessons',
+      input: { query: 'دالة التنظيف في useEffect', limit: 2 },
+      output: { results: [{ title: 'الدرس 4: التأثيرات الجانبية' }, { title: 'الدرس 7: جلب البيانات' }] },
+    });
+  });
+
+  it('en-tool-error: the tool fails, the reply does not', async () => {
+    const message = await hiwarReply('en-tool-error');
+    expect(message.status).toBe('complete');
+    expect(partTypes(message.parts)).toEqual(['text', 'tool:error', 'text']);
+    expect(message.parts[1]).toMatchObject({ name: 'getDeploymentStatus', errorText: 'Status service timed out after 10 s' });
+  });
+
+  it('ar-approval: ends with the tool call waiting for a decision', async () => {
+    const message = await hiwarReply('ar-approval');
+    expect(partTypes(message.parts)).toEqual(['text', 'tool:awaiting-approval']);
+    expect(message.parts[1]).toMatchObject({
+      name: 'deleteDrafts',
+      approval: { id: 'approval-delete-1', requestReason: 'الحذف نهائي ولا يمكن التراجع عنه.' },
+    });
+  });
+
+  it('ar-citations: two numbered sources, and a reply that cites both', async () => {
+    const message = await hiwarReply('ar-citations');
+    expect(partTypes(message.parts)).toEqual(['source', 'source', 'text']);
+    expect(message.parts.slice(0, 2)).toMatchObject([
+      { index: 1, id: 'src-1', title: 'useEffect – React' },
+      { index: 2, id: 'src-2', title: 'الدرس 4: التأثيرات الجانبية' },
+    ]);
+    expect(fixtures['ar-citations'].reply).toMatch(/\[1\].*\[2\]/);
+  });
+
+  it('ar-error: fails mid-sentence and keeps the text that arrived', async () => {
+    const message = await hiwarReply('ar-error');
+    expect(message.status).toBe('error');
+    expect(message.error?.message).toBe('The model stopped responding (upstream timeout).');
+    expect(partTypes(message.parts)).toEqual(['text']);
+    expect(fixtures['ar-error'].reply).not.toMatch(/[.؟!]$/);
+  });
+
+  it('ar-unclosed-fence: ends inside a code block, because of the length limit', () => {
+    const { reply, chunks } = fixtures['ar-unclosed-fence'];
+    expect(reply.match(/^```/gm)).toHaveLength(1);
+    expect(chunks.at(-1)).toEqual({ type: 'finish', finishReason: 'length' });
   });
 });
 
