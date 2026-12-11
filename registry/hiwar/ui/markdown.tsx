@@ -1,12 +1,14 @@
 'use client';
 
-import { ImageOffIcon } from 'lucide-react';
-import { type ComponentProps, useMemo, useRef, useState } from 'react';
+import { CheckIcon, CopyIcon, ImageOffIcon, type LucideIcon } from 'lucide-react';
+import { type ComponentProps, createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type Components,
   defaultRehypePlugins,
+  type IconMap,
   type LinkSafetyConfig,
   type LinkSafetyModalProps,
+  type PluginConfig,
   Streamdown,
   type StreamdownTranslations,
 } from 'streamdown';
@@ -27,7 +29,7 @@ import { rehypeDir } from './rehype-dir';
 
 /**
  * Renders assistant markdown with Streamdown, set up for Arabic and English
- * (docs/spikes/streamdown.md, conditions A1, A2, A4, A5; D14).
+ * (docs/spikes/streamdown.md, conditions A1–A5; D14).
  */
 export interface MarkdownProps {
   /** The markdown to render. May be partial while `streaming`. */
@@ -50,10 +52,45 @@ const rehypePlugins: NonNullable<StreamdownProps['rehypePlugins']> = [...Object.
 // As in the approved design: copy on code blocks; no download, no table toolbar.
 const controls: StreamdownProps['controls'] = { code: { copy: true, download: false }, table: false };
 
-// Whole code blocks are LTR, header included (D14). rehypeDir's dir="ltr" reaches the container
-// today; this keeps it so if Streamdown's rendering path changes (e.g. highlighting in T2.1).
+// Streamdown's own code block, styled as the Figma CodeBlock (DESIGN.md). CSS only: overriding
+// `pre` or `code` would drop highlighting (spike A3). The whole block is LTR, header included
+// (D14): Streamdown sets dir="ltr" on it, and direction:ltr keeps that if its markup changes.
+// ml-0 and right-4 are physical on purpose: they replace Streamdown's own ml-1 and right-2.
 // Tables need no CSS: rehypeDir gives each table one direction and isolates cell text (A2).
-const markdownClassName = '[&_[data-streamdown=code-block]]:[direction:ltr]';
+const markdownClassName = [
+  // The block: bg/code inside border/default, radius/lg (rounded-xl here), no inner padding.
+  '[&_[data-streamdown=code-block]]:[direction:ltr] [&_[data-streamdown=code-block]]:gap-0 [&_[data-streamdown=code-block]]:overflow-hidden [&_[data-streamdown=code-block]]:bg-code [&_[data-streamdown=code-block]]:p-0',
+  // Header, 40 px and a border: the language in 12/16 mono, secondary text.
+  '[&_[data-streamdown=code-block-header]]:h-auto [&_[data-streamdown=code-block-header]]:border-b [&_[data-streamdown=code-block-header]]:px-4 [&_[data-streamdown=code-block-header]]:py-3 [&_[data-streamdown=code-block-header]>span]:ml-0',
+  // The copy button, centred at the header's end. Streamdown floats it in a pill (top-2 fits):
+  // move it in line with the header's padding and drop the pill.
+  '[&_[data-streamdown=code-block]>div:has(>[data-streamdown=code-block-actions])]:right-4',
+  '[&_[data-streamdown=code-block-actions]]:border-0 [&_[data-streamdown=code-block-actions]]:bg-transparent [&_[data-streamdown=code-block-actions]]:p-0 [&_[data-streamdown=code-block-actions]]:backdrop-blur-none',
+  '[&_[data-streamdown=code-block-copy-button]]:rounded-sm [&_[data-streamdown=code-block-copy-button]]:px-2 [&_[data-streamdown=code-block-copy-button]]:py-1 [&_[data-streamdown=code-block-copy-button]]:text-xs [&_[data-streamdown=code-block-copy-button]]:font-medium [&_[data-streamdown=code-block-copy-button]]:outline-none [&_[data-streamdown=code-block-copy-button]]:focus-visible:ring-3 [&_[data-streamdown=code-block-copy-button]]:focus-visible:ring-ring/50',
+  // The code: 13/21 in text/code, with 16 × 12 px around it and no second frame.
+  '[&_[data-streamdown=code-block-body]]:rounded-none [&_[data-streamdown=code-block-body]]:border-0 [&_[data-streamdown=code-block-body]]:bg-transparent [&_[data-streamdown=code-block-body]]:px-4 [&_[data-streamdown=code-block-body]]:py-3 [&_[data-streamdown=code-block-body]]:text-[13px]/[21px] [&_[data-streamdown=code-block-body]]:text-code-foreground',
+  // Line numbers (not in the Figma) in secondary text: Streamdown's half-strength default is
+  // about 2.2:1 on bg/code, under WCAG AA's 4.5:1 for text.
+  '[&_[data-streamdown=code-block-body]_code>span]:before:text-muted-foreground',
+  // Arabic pages give every element taller lines (globals.css, :lang(ar)): right for prose, but
+  // code keeps the block's own 12/16 and 13/21, so its lines stay even in either language.
+  '[&_[data-streamdown=code-block]_:is(pre,code,span)]:[line-height:inherit]',
+].join(' ');
+
+/** The copy button's visible labels, for the icons below: Streamdown gives icons none of our props. */
+const CodeLabelsContext = createContext<Pick<HiwarStrings, 'copy' | 'copied'>>({ copy: '', copied: '' });
+
+// Hiwar's icons in Streamdown's copy button, each with its visible label, as in the Figma
+// CodeBlock. The button's name stays `copyCode` ("Copy code"), which contains the label.
+// Module-level, so their identity never changes and Streamdown never re-renders blocks for them.
+const icons: Partial<IconMap> = {
+  CopyIcon: function CopyCodeIcon() {
+    return <LabelledIcon icon={CopyIcon} label={useContext(CodeLabelsContext).copy} />;
+  },
+  CheckIcon: function CopiedCodeIcon() {
+    return <LabelledIcon icon={CheckIcon} label={useContext(CodeLabelsContext).copied} />;
+  },
+};
 
 const NO_HOSTS: readonly string[] = [];
 
@@ -80,24 +117,81 @@ export function Markdown({ children, strings, streaming = false, trustedLinkHost
   );
 
   const translations = useMemo(() => toStreamdownTranslations(strings), [strings]);
+  const codeLabels = useMemo(() => ({ copy: strings.copy, copied: strings.copied }), [strings]);
+
+  const codePlugin = useCodePlugin(children);
+  const plugins = useMemo<PluginConfig | undefined>(() => (codePlugin ? { code: codePlugin } : undefined), [codePlugin]);
 
   return (
-    <Streamdown
-      // Streaming mode even for finished replies: static mode adds its own `dir` to table cells (A2).
-      mode="streaming"
-      dir="auto"
-      isAnimating={streaming}
-      parseIncompleteMarkdown={streaming}
-      rehypePlugins={rehypePlugins}
-      components={components}
-      controls={controls}
-      linkSafety={linkSafety}
-      translations={translations}
-      className={cn(markdownClassName, className)}
-    >
-      {/* remend repairs most unfinished markdown; holdBack hides what it leaves as typed. */}
-      {streaming ? holdBack(children) : children}
-    </Streamdown>
+    <CodeLabelsContext.Provider value={codeLabels}>
+      <Streamdown
+        // Streaming mode even for finished replies: static mode adds its own `dir` to table cells (A2).
+        mode="streaming"
+        dir="auto"
+        isAnimating={streaming}
+        parseIncompleteMarkdown={streaming}
+        rehypePlugins={rehypePlugins}
+        components={components}
+        controls={controls}
+        linkSafety={linkSafety}
+        translations={translations}
+        plugins={plugins}
+        icons={icons}
+        // Streamdown's default, kept on purpose (T2.1). The numbers are CSS, so copying skips them.
+        lineNumbers
+        className={cn(markdownClassName, className)}
+      >
+        {/* remend repairs most unfinished markdown; holdBack hides what it leaves as typed. */}
+        {streaming ? holdBack(children) : children}
+      </Streamdown>
+    </CodeLabelsContext.Provider>
+  );
+}
+
+type CodePlugin = NonNullable<PluginConfig['code']>;
+
+// One Shiki for the whole page, loaded the first time some markdown has a code fence.
+let loadedCodePlugin: CodePlugin | undefined;
+let loadingCodePlugin: Promise<CodePlugin> | undefined;
+
+/** A fenced code block (``` or ~~~): the code Shiki highlights. Indented code has no language. */
+const CODE_FENCE = /^ {0,3}(?:`{3}|~{3})/m;
+
+/**
+ * Highlighting for code blocks. Shiki is big, so it loads on demand, from its own chunk
+ * (code-highlighting.ts), once `markdown` has a code fence. Until it has loaded, or if loading
+ * fails, code shows unhighlighted.
+ */
+function useCodePlugin(markdown: string): CodePlugin | undefined {
+  const needed = CODE_FENCE.test(markdown);
+  const [plugin, setPlugin] = useState(loadedCodePlugin);
+
+  useEffect(() => {
+    if (!needed || plugin) return;
+    let current = true;
+    loadingCodePlugin ??= import('./code-highlighting').then((module) => (loadedCodePlugin = module.codePlugin));
+    loadingCodePlugin.then(
+      (loaded) => {
+        if (current) setPlugin(loaded);
+      },
+      () => {
+        loadingCodePlugin = undefined; // the next reply with code tries again
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [needed, plugin]);
+
+  return plugin;
+}
+
+function LabelledIcon({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
+  return (
+    <span className="flex items-center gap-1">
+      <Icon aria-hidden className="size-4 shrink-0" />
+      {label}
+    </span>
   );
 }
 

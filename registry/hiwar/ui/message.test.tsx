@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
+import { fixtures } from '@/fixtures';
+import { createStrings } from '../core/strings';
 import type { Dir, HiwarMessage, HiwarStatus, Locale } from '../core/types';
 import { HiwarProvider } from './hiwar-provider';
 import { Message } from './message';
@@ -43,6 +45,28 @@ describe('Message · user', () => {
     const { container } = renderIn('en', <Message message={user('first line\nsecond line')} />);
     expect(container.querySelector('p')?.textContent).toBe('first line\nsecond line');
     expect(screen.getByText('You:')).toHaveClass('sr-only');
+  });
+});
+
+describe('Message · code in an Arabic reply (D14)', () => {
+  it('keeps the code block LTR, header and copy button included, while the prose is RTL', () => {
+    // In an RTL thread: Thread sets dir on its root, Message sets none.
+    const { container } = renderIn(
+      'ar',
+      <div dir="rtl">
+        <Message message={reply('complete', fixtures['ar-code'].reply)} />
+      </div>,
+    );
+    const effectiveDir = (el: Element | null) => el?.closest('[dir]')?.getAttribute('dir');
+    expect(effectiveDir(container.querySelector('p'))).toBe('rtl');
+
+    const block = container.querySelector('[data-streamdown="code-block"]');
+    expect(block?.getAttribute('dir')).toBe('ltr');
+    expect(block!.contains(screen.getByRole('button', { name: createStrings('ar').copyCode }))).toBe(true);
+    // Nothing inside turns back: header, copy button and its label, and the code are all LTR.
+    const inside = [...block!.querySelectorAll('*')];
+    expect(inside.length).toBeGreaterThan(10);
+    expect(new Set(inside.map(effectiveDir))).toEqual(new Set(['ltr']));
   });
 });
 

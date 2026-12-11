@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
+import { fixtures } from '../../fixtures';
 import { createStrings } from '../../registry/hiwar/core/strings';
 import { type Combo, storyUrl, watchAddonAxe } from './story-url';
 
@@ -102,6 +103,21 @@ for (const c of pages) {
       expect(copyBox!.x, 'copy button on the right of the language label').toBeGreaterThan(languageBox!.x);
     });
 
+    test('the copy button puts the code on the clipboard and says so (T2.1)', async ({ page, context }) => {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      await openStory(page, 'arabic-code', c);
+      const copy = page.locator('#storybook-root [data-streamdown="code-block"]').getByRole('button', { name: strings.copyCode });
+      await expect(copy).toHaveText(strings.copy);
+
+      await copy.click();
+      await expect(copy).toHaveText(strings.copied);
+      const code = /```\w*\n([\s\S]*?)\n```/.exec(fixtures['ar-code'].reply)![1]!;
+      // The code as Streamdown renders it, final newline included; no line numbers (they are CSS).
+      // Windows' clipboard stores line breaks as CRLF.
+      const pasted = await page.evaluate(() => navigator.clipboard.readText());
+      expect(pasted.replaceAll('\r\n', '\n')).toBe(`${code}\n`);
+    });
+
     test('images never load and nothing from the model runs (A4)', async ({ page }) => {
       const requested: string[] = [];
       page.on('request', (request) => {
@@ -172,6 +188,27 @@ for (const c of pages) {
       );
       for (const text of prose) expect(text).not.toMatch(/\*\*|\]\(|```|\||\[|#/);
     });
+  });
+}
+
+for (const c of allCombos) {
+  test(`Hiwar/Markdown · code in Hiwar’s colours, on even lines (T2.1) · ${c.locale} · ${c.theme}`, async ({ page }) => {
+    await openStory(page, 'arabic-code', c);
+    const block = page.locator('#storybook-root [data-streamdown="code-block"]');
+    const language = block.locator('[data-streamdown="code-block-header"] span').first();
+    const body = block.locator('[data-streamdown="code-block-body"]');
+    const code = body.locator('code');
+    const secondary = await language.evaluate((el) => getComputedStyle(el).color); // text/secondary
+    const codeText = await body.evaluate((el) => getComputedStyle(el).color); // text/code
+
+    // Shiki loads on demand: the first check waits for highlighting.
+    await expect(code.locator('span > span', { hasText: '//' }).first(), 'comment').toHaveCSS('color', secondary, { timeout: 15_000 });
+    await expect(code.locator('span > span', { hasText: 'setInterval' }).first(), 'code').toHaveCSS('color', codeText);
+    const lineNumber = await code.locator(':scope > span').first().evaluate((el) => getComputedStyle(el, '::before').color);
+    expect(lineNumber, 'line numbers').toBe(secondary);
+    // Arabic pages give text taller lines (globals.css); code keeps its own 13/21 and 12/16.
+    await expect(code).toHaveCSS('line-height', '21px');
+    await expect(language).toHaveCSS('line-height', '16px');
   });
 }
 

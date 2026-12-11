@@ -181,9 +181,12 @@ describe('Markdown · external links (A5)', () => {
 });
 
 describe('Markdown · strings', () => {
-  it('labels the code copy button from core strings and shows no download button', () => {
+  it('labels the code copy button from core strings, with Hiwar’s icon, and shows no download button', () => {
     render(<Markdown strings={ar}>{fixtures['ar-code'].reply}</Markdown>);
-    expect(screen.getByRole('button', { name: ar.copyCode })).toBeInTheDocument();
+    const copy = screen.getByRole('button', { name: ar.copyCode });
+    // Visible label, as in the Figma CodeBlock; the name ("نسخ الكود") contains it.
+    expect(copy).toHaveTextContent(ar.copy);
+    expect(copy.querySelector('svg.lucide-copy')).not.toBeNull();
     expect(screen.queryByRole('button', { name: /download/i })).toBeNull();
   });
 
@@ -194,6 +197,49 @@ describe('Markdown · strings', () => {
     rerender(<Markdown strings={en}>{md}</Markdown>);
     expect(container.textContent).toContain(en.imageBlocked);
     expect(container.textContent).not.toContain(ar.imageBlocked);
+  });
+});
+
+describe('Markdown · code blocks (T2.1)', () => {
+  const reply = fixtures['ar-code'].reply;
+  const codeOf = (markdown: string) => /```\w*\n([\s\S]*?)\n```/.exec(markdown)![1]!;
+  const tokens = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('[data-streamdown="code-block-body"] code > span > span')];
+  const colourOf = (container: HTMLElement, text: string) =>
+    tokens(container)
+      .find((token) => token.textContent?.includes(text))
+      ?.style.getPropertyValue('--sdm-c');
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'clipboard');
+  });
+
+  it('copies the code, then shows and announces "copied"', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(<Markdown strings={ar}>{reply}</Markdown>);
+    const copy = screen.getByRole('button', { name: ar.copyCode });
+
+    fireEvent.click(copy);
+    // The code as Streamdown renders it: with a final newline.
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${codeOf(reply)}\n`));
+    expect(copy).toHaveTextContent(ar.copied);
+    expect(copy.querySelector('svg.lucide-check')).not.toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent(ar.copied);
+  });
+
+  it('highlights code in Hiwar’s colours once Shiki loads: comments in secondary text, the rest in code text', async () => {
+    const { container } = render(<Markdown strings={ar}>{reply}</Markdown>);
+    // Shiki loads on demand and highlights asynchronously.
+    await waitFor(() => expect(colourOf(container, '//')).toBe('var(--muted-foreground)'), { timeout: 15_000 });
+    expect(colourOf(container, 'setInterval')).toBe('var(--code-foreground)');
+    expect(tokens(container).find((token) => token.textContent?.includes('//'))?.textContent).toMatch(/^\/\/ /);
+  });
+
+  it('numbers the lines', () => {
+    const { container } = render(<Markdown strings={ar}>{reply}</Markdown>);
+    const lines = [...container.querySelectorAll('[data-streamdown="code-block-body"] code > span')];
+    expect(lines).toHaveLength(codeOf(reply).split('\n').length);
+    for (const line of lines) expect(line.className).toContain('counter(line)');
   });
 });
 

@@ -26,6 +26,15 @@ const distanceFromBottom = (scroller: Locator) =>
   scroller.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
 
 /**
+ * Closer than this to the end, the thread is at the newest message. use-stick-to-bottom rests
+ * 1 px above the end on purpose, and Chrome's scroll anchoring can add 1 px: when content above
+ * the view shrinks by a fraction of a pixel, the anchor's shift and scrollHeight can round
+ * different ways, and the library only follows content that grows. Seen on Linux CI as the web
+ * fonts and the highlighted code arrived after the first render (T2.1).
+ */
+const AT_BOTTOM_PX = 3;
+
+/**
  * The alpha (0–1) of an element's background once its transitions end, read through a canvas
  * so any colour format works. A colour the canvas can't read gives 0, so the check fails.
  */
@@ -50,7 +59,7 @@ for (const c of pages) {
       await openStory(page, 'hiwar-thread--conversation', c);
       const scroller = page.getByRole('region', { name: strings.conversation });
       const jump = page.getByRole('button', { name: strings.jumpToLatest });
-      await expect.poll(() => distanceFromBottom(scroller)).toBeLessThan(2);
+      await expect.poll(() => distanceFromBottom(scroller)).toBeLessThan(AT_BOTTOM_PX);
       await expect(jump).toBeHidden();
 
       await scrollUpByWheel(page, scroller, 600);
@@ -58,7 +67,7 @@ for (const c of pages) {
       expect(await distanceFromBottom(scroller)).toBeGreaterThan(100);
 
       await jump.click();
-      await expect.poll(() => distanceFromBottom(scroller)).toBeLessThan(2);
+      await expect.poll(() => distanceFromBottom(scroller)).toBeLessThan(AT_BOTTOM_PX);
       await expect(jump).toBeHidden();
       await expect(scroller).toBeFocused();
     });
@@ -72,7 +81,7 @@ for (const c of pages) {
       await expect(live).toHaveAttribute('data-status', 'streaming');
       await expect(announcer).toHaveText('');
       await expect(live).toHaveAttribute('data-status', 'complete', { timeout: 15_000 });
-      await expect.poll(() => distanceFromBottom(scroller)).toBeLessThan(2);
+      await expect.poll(() => distanceFromBottom(scroller)).toBeLessThan(AT_BOTTOM_PX);
       await expect(page.getByRole('button', { name: strings.jumpToLatest })).toBeHidden();
       await expect(announcer).toHaveText(`${strings.replyFinished}: دالة التنظيف هي الدالة التي تُرجعها من useEffect.`);
     });
