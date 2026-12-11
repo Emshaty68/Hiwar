@@ -23,6 +23,8 @@ hiwar/
 │  │  ├─ message-actions.tsx  copy, retry, edit
 │  │  ├─ markdown.tsx         Streamdown wrapper: dir="auto" + per-element dir plugin, code plugin config,
 │  │  │                       citation plugin, image placeholder, accessible link dialog, translations
+│  │  ├─ code-highlighting.ts Shiki (@streamdown/code) with Hiwar's theme of CSS variables; markdown.tsx
+│  │  │                       imports it at the first code fence, so it is a chunk of its own (T2.1)
 │  │  ├─ rehype-dir.ts        sets dir on p/li/h*/blockquote in streaming mode too (spike A1);
 │  │  │                       isolates table-cell text whose direction differs from the table's (A2)
 │  │  ├─ hold-back.ts         unfinished syntax at the end of a streaming reply stays hidden (runs before remend)
