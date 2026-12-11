@@ -2,7 +2,8 @@ import { textChunks, toolInputChunks } from './build';
 import type { Fixture } from './types';
 
 // A tool call that succeeds, between two texts, in two steps as streamText sends them:
-// the model says what it will do, calls the tool, gets its output, then answers (ToolCallCard: T3.1).
+// the model says what it will do, calls the tool, gets its output, then answers. The card shows the
+// call finished, so closed (ToolCallCard: T3.1).
 const before = 'سأبحث في دروس الدورة.';
 const after = 'وجدت درسين: **الدرس 4** يشرح متى تعمل دالة التنظيف، و**الدرس 7** يطبّقها على جلب البيانات.';
 const call = { toolCallId: 'call-search-1', toolName: 'searchLessons' };

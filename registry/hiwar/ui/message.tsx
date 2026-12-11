@@ -8,6 +8,7 @@ import type { HiwarMessage, HiwarPart, HiwarSourcePart } from '../core/types';
 import { useHiwar } from './hiwar-provider';
 import { Markdown } from './markdown';
 import { MessageActions } from './message-actions';
+import { ToolCallCard } from './tool-call-card';
 
 /**
  * One message (T1.5). The user's message is a bubble on the end side; an assistant reply is a
@@ -15,7 +16,8 @@ import { MessageActions } from './message-actions';
  * and when it was stopped or failed (DESIGN.md principles 1 and 4).
  *
  * Renders text and sources (T2.3): `[n]` in the text is a citation marker, and the sources are
- * listed under the reply. Under a reply, Copy and Retry (T2.4). Tool calls come in T3.1, files in T4.
+ * listed under the reply. Under a reply, Copy and Retry (T2.4). A tool call is a card among the
+ * text, in the order it came (T3.1). Approvals come in T3.2, files in T4.
  */
 export interface MessageProps {
   message: HiwarMessage;
@@ -86,8 +88,14 @@ function AssistantMessage({
   const { locale, strings } = useHiwar();
   const streaming = message.status === 'streaming';
   const lastText = message.parts.findLastIndex((part) => part.type === 'text');
-  const waiting = streaming && textsOf(message.parts).length === 0;
+  // A tool call that is running is the activity on screen: "Writing a reply…" is for when nothing else shows it.
+  const toolRunning = message.parts.some(
+    (part) => part.type === 'tool' && (part.state === 'input-streaming' || part.state === 'running'),
+  );
+  const waiting = streaming && textsOf(message.parts).length === 0 && !toolRunning;
   const sources = message.parts.filter((part): part is HiwarSourcePart => part.type === 'source');
+  // A failed tool call asks for the whole reply again, like Retry under it: once the reply has ended.
+  const retry = onRetry && !streaming ? () => onRetry(message.id) : undefined;
 
   return (
     <div
@@ -106,19 +114,22 @@ function AssistantMessage({
         </span>
       </div>
 
-      {message.parts.map((part, index) =>
-        part.type === 'text' && part.text.trim() ? (
-          <Markdown
-            key={index}
-            strings={strings}
-            streaming={streaming && index === lastText}
-            sources={sources}
-            trustedLinkHosts={trustedLinkHosts}
-          >
-            {part.text}
-          </Markdown>
-        ) : null,
-      )}
+      {message.parts.map((part, index) => {
+        if (part.type === 'text' && part.text.trim()) {
+          return (
+            <Markdown
+              key={index}
+              strings={strings}
+              streaming={streaming && index === lastText}
+              sources={sources}
+              trustedLinkHosts={trustedLinkHosts}
+            >
+              {part.text}
+            </Markdown>
+          );
+        }
+        return part.type === 'tool' ? <ToolCallCard key={index} part={part} onRetry={retry} /> : null;
+      })}
 
       {waiting && (
         <p data-hiwar="status" className="flex items-center gap-2 text-[13px] leading-5 text-muted-foreground">

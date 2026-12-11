@@ -175,3 +175,40 @@ describe('Thread · Retry (T2.4)', () => {
     expect(first).not.toHaveBeenCalled();
   });
 });
+
+describe('Thread · Retry on a failed tool call (T3.1)', () => {
+  const failedCall = (id: string): HiwarMessage => ({
+    id,
+    role: 'assistant',
+    status: 'complete',
+    parts: [
+      { type: 'tool', id: `call-${id}`, name: 'searchLessons', state: 'error', input: { query: 'q' }, errorText: 'Timed out' },
+      { type: 'text', text: 'It failed.' },
+    ],
+  });
+  const thread = [question('u1', 'q1'), failedCall('a1'), question('u2', 'q2'), failedCall('a2')];
+  /** For each tool card, in order: whether it has Retry. */
+  const retryOnCards = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLElement>('[data-hiwar="tool-call"]')].map(
+      (card) => within(card).queryByRole('button', { name: 'Retry' }) !== null,
+    );
+
+  it('is on the card in the latest reply alone: retrying an earlier reply would drop the rest', () => {
+    const { container } = renderThread('en', thread, vi.fn());
+    expect(retryOnCards(container)).toEqual([false, true]);
+  });
+
+  it('asks for the reply the card is in, and keeps focus in the conversation when the card goes away', async () => {
+    const onRetry = vi.fn();
+    const { container, update } = renderThread('en', thread, onRetry);
+    const retry = within(container.querySelectorAll<HTMLElement>('[data-hiwar="tool-call"]')[1]!).getByRole('button', { name: 'Retry' });
+    retry.focus();
+    await userEvent.click(retry);
+    expect(onRetry).toHaveBeenCalledExactlyOnceWith('a2');
+    expect(screen.getByRole('region', { name: 'Conversation' })).toHaveFocus();
+
+    // The adapter replaces the reply with one that waits for its first chunk.
+    update([...thread.slice(0, 3), answer('u2-reply', 'streaming')]);
+    expect(screen.getByRole('region', { name: 'Conversation' })).toHaveFocus();
+  });
+});
