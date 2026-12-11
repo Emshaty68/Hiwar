@@ -38,6 +38,44 @@ describe('holdBack · links', () => {
   });
 });
 
+describe('holdBack · citations (T2.3)', () => {
+  it.each([
+    ['a citation', 'قبل كل تشغيل [1]'],
+    ['two citations', 'عند الإزالة [1][2]'],
+    ['a two-digit citation', 'انظر [12]'],
+    ['Arabic-Indic digits', 'انظر [١٢]'],
+  ])('keeps %s at the end, so its marker shows at once', (_case, input) => {
+    expect(holdBack(input)).toBe(input);
+  });
+
+  it.each([
+    ['an opening bracket', 'قبل كل تشغيل [', 'قبل كل تشغيل '],
+    ['a number', 'قبل كل تشغيل [1', 'قبل كل تشغيل '],
+    ['two digits', 'انظر [12', 'انظر '],
+    ['Arabic-Indic digits', 'انظر [١', 'انظر '],
+    ['the second of two', 'عند الإزالة [1][2', 'عند الإزالة [1]'],
+  ])('drops %s until its ] arrives', (_case, input, expected) => {
+    expect(holdBack(input)).toBe(expected);
+  });
+
+  it.each([
+    ['three digits', 'انظر [123'],
+    ['a leading zero', 'انظر [0'],
+    ['text in the brackets', 'انظر [1a'],
+    ['an image', 'صورة ![1'],
+    ['a bracket inside inline code', 'القيمة `items['],
+    ['a number inside an open code fence', '```ts\nconst a = items[1'],
+  ])('leaves %s to remend, which is no citation', (_case, input) => {
+    expect(holdBack(input)).toBe(input);
+  });
+
+  it('treats [0], [100] and an image’s ![1] as text in brackets, like [text]', () => {
+    expect(holdBack('انظر [0]')).toBe('انظر [0');
+    expect(holdBack('انظر [100]')).toBe('انظر [100');
+    expect(holdBack('صورة ![1]')).toBe('صورة ![1');
+  });
+});
+
 describe('holdBack · tables', () => {
   const header = '| الحالة | النتيجة |';
 
@@ -73,6 +111,7 @@ describe('holdBack · as a reply streams in', () => {
     '## مثال',
     '',
     'هذا **نص عريض** و~~قديم~~ ورابط [الدرس](https://learn2ux.com/lessons/4) و![شعار](https://example.com/a.png).',
+    'كما يقول التوثيق [1][2] والدرس [١٢].',
     '',
     '| الحالة | النتيجة |',
     '|:---|---:|',

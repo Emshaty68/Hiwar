@@ -28,15 +28,20 @@ export interface HiwarProviderProps {
 export interface HiwarContextValue {
   locale: Locale;
   dir: Dir;
+  /** Digits for numbers a component shows itself, such as a citation's number. */
+  numberingSystem: NumberingSystem;
   strings: HiwarStrings;
 }
 
 const HiwarContext = createContext<HiwarContextValue | null>(null);
 
-export function HiwarProvider({ locale, dir, numberingSystem, strings: overrides, children }: HiwarProviderProps) {
+export function HiwarProvider({ locale, dir, numberingSystem = 'latn', strings: overrides, children }: HiwarProviderProps) {
   const resolvedDir = dir ?? (locale === 'ar' ? 'rtl' : 'ltr');
   const strings = useMemo(() => createStrings(locale, { numberingSystem, overrides }), [locale, numberingSystem, overrides]);
-  const value = useMemo(() => ({ locale, dir: resolvedDir, strings }), [locale, resolvedDir, strings]);
+  const value = useMemo(
+    () => ({ locale, dir: resolvedDir, numberingSystem, strings }),
+    [locale, resolvedDir, numberingSystem, strings],
+  );
 
   return (
     <HiwarContext value={value}>

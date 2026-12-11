@@ -1,10 +1,11 @@
 'use client';
 
 import { CheckIcon, CopyIcon, ImageOffIcon, type LucideIcon } from 'lucide-react';
-import { type ComponentProps, createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentProps, createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type Components,
   defaultRehypePlugins,
+  type ExtraProps,
   type IconMap,
   type LinkSafetyConfig,
   type LinkSafetyModalProps,
@@ -24,7 +25,10 @@ import {
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import type { HiwarStrings } from '../core/strings';
+import type { HiwarSourcePart } from '../core/types';
+import { CitationMarker } from './citation';
 import { holdBack } from './hold-back';
+import { CITATION_TAG, rehypeCitations } from './rehype-citations';
 import { rehypeDir } from './rehype-dir';
 
 /**
@@ -38,6 +42,11 @@ export interface MarkdownProps {
   strings: HiwarStrings;
   /** True while the reply is still arriving: unfinished markdown is repaired and copy buttons wait. */
   streaming?: boolean;
+  /**
+   * The message's sources: each `[n]` in the text whose source n is here becomes a
+   * `CitationMarker` (T2.3). The markers need a `HiwarProvider` above them.
+   */
+  sources?: readonly HiwarSourcePart[];
   /** Links to these hosts (and their subdomains) open without the confirmation dialog. Same-origin links always do. */
   trustedLinkHosts?: readonly string[];
   className?: string;
@@ -46,8 +55,24 @@ export interface MarkdownProps {
 type StreamdownProps = ComponentProps<typeof Streamdown>;
 
 // Module-level so its identity never changes: Streamdown re-renders every block when it does.
-// Streamdown's defaults (raw HTML, sanitize, harden) stay first; ours runs on the sanitized tree.
-const rehypePlugins: NonNullable<StreamdownProps['rehypePlugins']> = [...Object.values(defaultRehypePlugins), rehypeDir];
+// Streamdown's defaults (raw HTML, sanitize, harden) stay first; ours run on the sanitized tree.
+const rehypePlugins: NonNullable<StreamdownProps['rehypePlugins']> = [
+  ...Object.values(defaultRehypePlugins),
+  rehypeDir,
+  rehypeCitations,
+];
+
+/** The message's sources by number, for the citation markers. */
+const SourcesContext = createContext<ReadonlyMap<number, HiwarSourcePart>>(new Map());
+
+/**
+ * A `[n]` that rehypeCitations found: a marker when the message has source n, otherwise the text as
+ * written. Reads the sources from context, so a marker appears as soon as its source arrives.
+ */
+function MarkdownCitation({ node, children }: Record<string, unknown> & ExtraProps) {
+  const source = useContext(SourcesContext).get(Number(node?.properties?.dataIndex));
+  return source ? <CitationMarker source={source} /> : <>{children as ReactNode}</>;
+}
 
 // As in the approved design: copy on code blocks; no download, no table toolbar.
 const controls: StreamdownProps['controls'] = { code: { copy: true, download: false }, table: false };
@@ -93,9 +118,23 @@ const icons: Partial<IconMap> = {
 };
 
 const NO_HOSTS: readonly string[] = [];
+const NO_SOURCES: readonly HiwarSourcePart[] = [];
 
-export function Markdown({ children, strings, streaming = false, trustedLinkHosts = NO_HOSTS, className }: MarkdownProps) {
+export function Markdown({
+  children,
+  strings,
+  streaming = false,
+  sources = NO_SOURCES,
+  trustedLinkHosts = NO_HOSTS,
+  className,
+}: MarkdownProps) {
   const hostsKey = trustedLinkHosts.join('\n');
+  // By content: adapters build new parts on every update, and a new map would re-render every marker.
+  const sourcesKey = JSON.stringify(sources);
+  const sourcesByIndex = useMemo(
+    () => new Map((JSON.parse(sourcesKey) as HiwarSourcePart[]).map((source) => [source.index, source])),
+    [sourcesKey],
+  );
 
   const linkSafety = useMemo<LinkSafetyConfig>(() => {
     const hosts = hostsKey ? hostsKey.split('\n') : [];
@@ -112,6 +151,7 @@ export function Markdown({ children, strings, streaming = false, trustedLinkHost
       img: function MarkdownImage({ alt }) {
         return <BlockedImage alt={alt} label={strings.imageBlocked} />;
       },
+      [CITATION_TAG]: MarkdownCitation,
     }),
     [strings],
   );
@@ -124,26 +164,28 @@ export function Markdown({ children, strings, streaming = false, trustedLinkHost
 
   return (
     <CodeLabelsContext.Provider value={codeLabels}>
-      <Streamdown
-        // Streaming mode even for finished replies: static mode adds its own `dir` to table cells (A2).
-        mode="streaming"
-        dir="auto"
-        isAnimating={streaming}
-        parseIncompleteMarkdown={streaming}
-        rehypePlugins={rehypePlugins}
-        components={components}
-        controls={controls}
-        linkSafety={linkSafety}
-        translations={translations}
-        plugins={plugins}
-        icons={icons}
-        // Streamdown's default, kept on purpose (T2.1). The numbers are CSS, so copying skips them.
-        lineNumbers
-        className={cn(markdownClassName, className)}
-      >
-        {/* remend repairs most unfinished markdown; holdBack hides what it leaves as typed. */}
-        {streaming ? holdBack(children) : children}
-      </Streamdown>
+      <SourcesContext.Provider value={sourcesByIndex}>
+        <Streamdown
+          // Streaming mode even for finished replies: static mode adds its own `dir` to table cells (A2).
+          mode="streaming"
+          dir="auto"
+          isAnimating={streaming}
+          parseIncompleteMarkdown={streaming}
+          rehypePlugins={rehypePlugins}
+          components={components}
+          controls={controls}
+          linkSafety={linkSafety}
+          translations={translations}
+          plugins={plugins}
+          icons={icons}
+          // Streamdown's default, kept on purpose (T2.1). The numbers are CSS, so copying skips them.
+          lineNumbers
+          className={cn(markdownClassName, className)}
+        >
+          {/* remend repairs most unfinished markdown; holdBack hides what it leaves as typed. */}
+          {streaming ? holdBack(children) : children}
+        </Streamdown>
+      </SourcesContext.Provider>
     </CodeLabelsContext.Provider>
   );
 }
