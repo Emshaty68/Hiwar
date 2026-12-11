@@ -22,6 +22,14 @@ async function openStory(page: Page, id: string, c: Combo) {
   await page.goto(storyUrl(`hiwar-citation--${id}`, c));
   // Storybook's first load is heavy; same 15 s allowance as the other specs.
   await expect(page.locator('#storybook-root')).not.toBeEmpty({ timeout: 15_000 });
+  // Storybook's web fonts swap in late, with no fallback of matching size, so text moves when they
+  // arrive: on Linux CI by tens of pixels. A marker that moves from under a resting pointer gets
+  // pointerleave, and its preview closes or never opens (CI run #43). Lay out first, which starts
+  // the loads of the fonts in use; `document.fonts.ready` waits only for loads already started.
+  await page.evaluate(async () => {
+    document.body.getBoundingClientRect();
+    await document.fonts.ready;
+  });
 }
 
 const markers = (page: Page) => page.locator('#storybook-root [data-hiwar="citation"]');

@@ -140,6 +140,11 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
     - A new test checks which token gets which colour, through Hiwar's plugin, with Shiki's clock stopped for that line.
     - A harness that cuts Shiki's first pass short makes the old test fail every time; the new tests pass under it.
   - The app can still be hit by the same limit: on a slow device, a comment on the first highlighted line can stay in the code colour. Streamdown's code plugin doesn't let Hiwar raise Shiki's limit. Owning the plugin would allow it, and would colour each line once instead of twice. Separately, the visual test's wait for highlighted code (`span[style*="--sdm-c"]`) also matches Streamdown's plain placeholder (`--sdm-c: inherit`), so it doesn't wait for Shiki. Its screenshots have passed regardless.
+- **Fixed after the merge:** CI run #43 on `main` failed three of the Storybook hover tests, all in English: the preview never appeared.
+  - Storybook loads the fonts from Google Fonts with `display: swap` and no fallback of matching size (the app's `next/font` has one). Text first lays out in a system font and moves when IBM Plex Sans arrives.
+  - A marker that moves from under a resting pointer gets `pointerleave`. Its preview closes, or never opens when the font lands inside the 150 ms delay. The component is right to close it: the tests hovered before the text had settled.
+  - `openStory` in `e2e/storybook/citation.spec.ts` now lays the page out and waits for `document.fonts.ready` first.
+  - To check it, a harness swapped in a fallback as wide as Linux's DejaVu Sans, which moves the first English marker 56 px, and held the font until just after the hover. Under it, the old tests failed 3 of 6, two of them as on CI; the new ones passed 6 of 6.
 
 ### T2.4 Message actions · M · ✅ done 2026-12-11 (47 new unit tests, 3 new e2e; failed replies stay marked)
 - Copy (plain text), Retry (regenerate), with localised labels; Retry after stop and after error. **Tests:** Testing Library callbacks; e2e retry after a failed fixture. Depends on T1.5, where `retry(messageId)` already works on a reply stopped or failed before its first words.
