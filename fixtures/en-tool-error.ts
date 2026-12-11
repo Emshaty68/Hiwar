@@ -2,7 +2,8 @@ import { textChunks, toolInputChunks } from './build';
 import type { Fixture } from './types';
 
 // A tool call that fails, and the model says so in a second step. The error belongs to the
-// tool, not to the reply: the reply itself finishes normally (ToolCallCard's error state: T3.1).
+// tool, not to the reply: the reply itself finishes normally. The card shows the call failed, open,
+// with its error (ToolCallCard: T3.1).
 const before = 'Let me check the latest deployment.';
 const after =
   "I couldn't reach the status service, so I can't confirm that the deployment is healthy. Try again in a minute, or open the dashboard.";

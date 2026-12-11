@@ -1,10 +1,10 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fixtures } from '@/fixtures';
 import { createStrings } from '../core/strings';
-import type { Dir, HiwarMessage, HiwarStatus, Locale } from '../core/types';
+import type { Dir, HiwarMessage, HiwarStatus, HiwarToolPart, Locale, ToolState } from '../core/types';
 import { HiwarProvider } from './hiwar-provider';
 import { Message } from './message';
 
@@ -148,5 +148,116 @@ describe('Message · sources (T2.3)', () => {
     // Copy is the only button: no chip ("مصدر واحد", "مصدران"…) and no marker ("المصدر 1").
     expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'نسخ' })]);
     expect(screen.getByText('نص [1].')).toBeInTheDocument();
+  });
+});
+
+describe('Message · tool calls (T3.1)', () => {
+  const tool = (state: ToolState, extra: Partial<HiwarToolPart> = {}): HiwarToolPart => ({
+    type: 'tool',
+    id: 'call-1',
+    name: 'searchLessons',
+    state,
+    input: { query: 'تنظيف' },
+    ...extra,
+  });
+  /** The ar-tool reply as the adapter gives it: text, the call, text. */
+  const withTool = (part: HiwarToolPart, status: HiwarStatus = 'complete'): HiwarMessage => ({
+    id: 'a1',
+    role: 'assistant',
+    status,
+    parts: [
+      { type: 'text', text: 'سأبحث في دروس الدورة.' },
+      part,
+      { type: 'text', text: 'وجدت درسين.' },
+    ],
+  });
+  const cardIn = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-hiwar="tool-call"]');
+
+  it('shows the call as a card among the text, in the order it came', () => {
+    const { container } = renderIn('ar', <Message message={withTool(tool('done', { output: { count: 2 } }))} />);
+    const card = cardIn(container)!;
+    expect(card).toHaveAttribute('data-state', 'done');
+    expect(screen.getByText('سأبحث في دروس الدورة.').compareDocumentPosition(card)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(card.compareDocumentPosition(screen.getByText('وجدت درسين.'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('shows every call of a reply, each card in its own state', () => {
+    const message: HiwarMessage = {
+      id: 'a1',
+      role: 'assistant',
+      status: 'streaming',
+      parts: [tool('done', { id: 'c1', output: {} }), tool('error', { id: 'c2', errorText: 'x' }), tool('running', { id: 'c3' })],
+    };
+    const { container } = renderIn('en', <Message message={message} />);
+    expect([...container.querySelectorAll('[data-hiwar="tool-call"]')].map((card) => card.getAttribute('data-state'))).toEqual([
+      'done',
+      'error',
+      'running',
+    ]);
+  });
+
+  it('follows the call as it goes on, though a message that has not changed is not drawn again', () => {
+    const wrap = (message: HiwarMessage) => (
+      <HiwarProvider locale="en">
+        <Message message={message} />
+      </HiwarProvider>
+    );
+    const { container, rerender } = render(wrap(withTool(tool('input-streaming', { input: { query: 'دا' } }), 'streaming')));
+    expect(cardIn(container)).toHaveAttribute('data-state', 'input-streaming');
+    expect(container.querySelector('pre')).toHaveTextContent('"query": "دا"');
+
+    // The input grows as it streams: the same message, the same parts, a new object each time.
+    rerender(wrap(withTool(tool('input-streaming', { input: { query: 'دالة التنظيف' } }), 'streaming')));
+    expect(container.querySelector('pre')).toHaveTextContent('"query": "دالة التنظيف"');
+
+    rerender(wrap(withTool(tool('running', { input: { query: 'دالة التنظيف' } }), 'streaming')));
+    expect(cardIn(container)).toHaveAttribute('data-state', 'running');
+
+    rerender(wrap(withTool(tool('done', { input: { query: 'دالة التنظيف' }, output: { count: 2 } }), 'streaming')));
+    expect(cardIn(container)).toHaveAttribute('data-state', 'done');
+    // It closed itself on finishing: nobody had opened or closed it by hand.
+    expect(within(cardIn(container)!).getByRole('button', { name: /searchLessons/ })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it.each(['awaiting-approval', 'denied'] as const)(
+    'draws no card for a call that is %s (the ApprovalCard is T3.2’s), and still shows the text',
+    (state) => {
+      const { container } = renderIn('ar', <Message message={withTool(tool(state))} />);
+      expect(cardIn(container)).toBeNull();
+      expect(screen.getByText('سأبحث في دروس الدورة.')).toBeInTheDocument();
+      expect(screen.getByText('وجدت درسين.')).toBeInTheDocument();
+    },
+  );
+
+  it('does not say "Writing a reply…" beside a call that is running: the card is the activity', () => {
+    const running: HiwarMessage = { id: 'a1', role: 'assistant', status: 'streaming', parts: [tool('running')] };
+    const { container } = renderIn('en', <Message message={running} />);
+    expect(statusLine(container)).toBeNull();
+  });
+
+  it.each(['done', 'error'] as const)('says "Writing a reply…" once the call is %s and no words have come yet', (state) => {
+    const message: HiwarMessage = { id: 'a1', role: 'assistant', status: 'streaming', parts: [tool(state, { output: {}, errorText: 'x' })] };
+    const { container } = renderIn('en', <Message message={message} />);
+    expect(statusLine(container)).toBe('Writing a reply…');
+  });
+
+  describe('Retry on a failed call', () => {
+    const failed = tool('error', { errorText: 'Timed out' });
+    const retryOnCard = (container: HTMLElement) => within(cardIn(container)!).queryByRole('button', { name: 'Retry' });
+
+    it('asks for the reply the call is in, once it has ended: the same as Retry under the reply', async () => {
+      const onRetry = vi.fn();
+      const { container } = renderIn('en', <Message message={withTool(failed)} onRetry={onRetry} />);
+      await userEvent.click(retryOnCard(container)!);
+      expect(onRetry).toHaveBeenCalledExactlyOnceWith('a1');
+    });
+
+    it.each([
+      ['while the reply streams', 'streaming', vi.fn()],
+      ['without onRetry', 'complete', undefined],
+    ] as const)('is not on the card %s', (_case, status, onRetry) => {
+      const { container } = renderIn('en', <Message message={withTool(failed, status)} onRetry={onRetry} />);
+      expect(retryOnCard(container)).toBeNull();
+    });
   });
 });

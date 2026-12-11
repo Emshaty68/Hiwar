@@ -12,7 +12,7 @@ import { fixtures, type ScenarioId, scenarioIds } from './index';
  * adapter, so it is what the app sees. The toolbar switches language, direction and theme.
  * e2e/visual takes a screenshot of each story in both directions (T2.2, D10).
  *
- * Messages show text and sources (T2.3): tool calls and approvals come with T3.1 and T3.2.
+ * Messages show text, sources (T2.3) and tool calls (T3.1): approvals come with T3.2.
  */
 async function conversationOf(id: ScenarioId): Promise<HiwarMessage[]> {
   const fixture = fixtures[id];
