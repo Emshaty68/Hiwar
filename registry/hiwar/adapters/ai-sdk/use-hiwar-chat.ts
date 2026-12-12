@@ -119,7 +119,12 @@ export function useHiwarChat(options: UseHiwarChatOptions = {}): HiwarChat {
     () => ({
       messages,
       status,
-      send: (text, files) => void sendMessage({ text, ...(files?.length ? { files: toFileList(files) } : {}) }),
+      // A message of only files has no text part: an empty one would reach the model as an empty paragraph.
+      send: (text, files) => {
+        const list = files?.length ? toFileList(files) : undefined;
+        if (text) void sendMessage({ text, ...(list ? { files: list } : {}) });
+        else if (list) void sendMessage({ files: list });
+      },
       stop: () => void stop(),
       retry: (messageId) => {
         let target = messageId;
@@ -162,7 +167,7 @@ function without<T extends ReadonlySet<string> | ReadonlyMap<string, unknown>>(e
   return next as unknown as T;
 }
 
-/** `sendMessage` takes a FileList; build one from File[] (browser-only, T4.2 adds the UI). */
+/** `sendMessage` takes a FileList; build one from File[] (browser-only: the Composer's attachments, T4.2). */
 function toFileList(files: File[]): FileList {
   const transfer = new DataTransfer();
   for (const file of files) transfer.items.add(file);

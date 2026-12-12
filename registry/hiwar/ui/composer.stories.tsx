@@ -96,3 +96,15 @@ function TryItComposer(args: ComposerProps) {
     </div>
   );
 }
+
+/**
+ * With attachments (T4.2): a paperclip, paste and drop add files as chips above the text. Images
+ * (a preview) and PDFs and text up to 4 MB each, five at most; a file that is turned away keeps a
+ * red chip with its reason. Try it: pick a .zip, or five images and one more.
+ */
+export const Attachments: Story = { args: { attachments: true, defaultValue: 'ما هذه الصورة؟' } };
+
+/** The same with tighter rules, so the three reasons are easy to reach: PDF only, 1 kB, two files. */
+export const AttachmentRules: Story = {
+  args: { attachments: { accept: ['application/pdf'], maxBytes: 1000, maxFiles: 2 } },
+};

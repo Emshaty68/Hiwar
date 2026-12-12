@@ -227,10 +227,15 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
   - Mutations: 47 deliberate bugs (34 in logic, 13 in styling), all caught. The first run let one through: the 80 % cap on the bubble, because the long story never reached it. The story is longer now.
   - Visual: no fixture passes `onEdit`, so no baseline changes.
 - **Found on the way:** in the full e2e run, one Markdown colour test (T2.1, en dark) read a theme colour before it had resolved and failed once; it passes alone. Not touched here.
-- **Follow-ups:** editing a message that has files (T4.2): `sendMessage` keeps only the text, so the files of an edited message are dropped until attachments say otherwise. A message that was edited looks like any other: no "edited" mark, and the old text is gone.
+- **Follow-ups:** editing a message that has files: T4.2 gave such messages no Edit button, so nothing is dropped unseen; editing them with their files is still open. A message that was edited looks like any other: no "edited" mark, and the old text is gone.
 
-### T4.2 Attachments · L
+### T4.2 Attachments · L ✅ done 2026-12-13
 - Picker, paste, drag-and-drop; type and size validation (4 MB in the demo); image previews (object URLs revoked); chips with remove. **Tests:** Testing Library validation; Playwright file chooser and drop. Depends on T1.6.
+- **Built:** `core/attachments.ts` (`checkFiles`, `matchesAccept`, defaults: images + PDF + text + .md, 4 MB each, 5 files); `ui/attachments.tsx` (`useAttachments`, which keeps every file with its problem and owns the preview object URLs, and the chip list); `Composer` takes `attachments` (`true` or partial rules; off by default, so no existing story or baseline changes) and `onSend(text, files?)`; `UserMessage` shows sent files above the bubble; `useHiwarChat.send` sends files-only messages without an empty text part. New strings: `attachments`, `unsupportedFileType`, `tooManyFiles`; `attach`, `removeAttachment` and `fileTooLarge` already existed. The demo turns attachments on.
+- **Four choices from the plan review:** images + PDF + text; 4 MB each and 5 files; a turned-away file stays as a red chip with its reason; sent images as thumbnails and other files as chips.
+- **Decided on the way:** a message with files has no Edit button (an edit would silently drop the files); a message may be only files; pasted files are attached and pasted text still pastes; files can be added while a reply streams, but not sent until it ends.
+- **Tests:** unit (44 new): `checkFiles` / `matchesAccept` (8), Composer attachments (27: picker, chips, localised sizes, previews and their revoking, the three rejections, remove and focus, paste, drag and drop, sending), `UserMessage` files (5), the adapter (3), strings (1). e2e in the demo (ar and en, 10): chooser, send and what the server gets, files only, red chips never sent, remove, paste and drop. Storybook (16, four colour combinations): chips, geometry, direction, drop state, rules, axe. Mutations: 25 deliberate bugs, 24 caught; the one left, resetting the file input's value so the same file can be chosen twice, can't be tried in Playwright, whose chooser fires a change whatever the input held.
+- **Open:** a real browser's `FileList` limit is the app's: the demo's replay route reads no file, but 5 files of 4 MB are 27 MB as data URLs, over Vercel's 4.5 MB body limit, so a deployed app that uploads needs to send files another way (AUDIT M9). Editing a message with files (above).
 
 ### T4.3 Mobile layout · M
 - Sticky composer, safe areas, 375 px Playwright project. **Tests:** e2e on the mobile project. Depends on T1.7.
@@ -253,4 +258,4 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ## Next task
 
-**M0 is complete** (T0.1–T0.4); **T1.1–T1.7** are done, except T1.7's Vercel preview, which needs the repo connected to Vercel. **M2 is complete** (T2.1–T2.4). With Retry from T2.4, M1's exit criteria are met but for that preview. D16, from T2.3, waits for review. **M3 is complete** (T3.1 ToolCallCard, T3.2 ApprovalCard and approval flow). T4.1 (Edit and resend) is built. Next is **T4.2: Attachments**.
+**M0 is complete** (T0.1–T0.4); **T1.1–T1.7** are done, except T1.7's Vercel preview, which needs the repo connected to Vercel. **M2 is complete** (T2.1–T2.4). With Retry from T2.4, M1's exit criteria are met but for that preview. D16, from T2.3, waits for review. **M3 is complete** (T3.1 ToolCallCard, T3.2 ApprovalCard and approval flow). T4.1 (Edit and resend) and T4.2 (Attachments) are built. Next is **T4.3: Mobile layout**.

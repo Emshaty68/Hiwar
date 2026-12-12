@@ -41,6 +41,15 @@ describe('createStrings', () => {
     expect(en.fileTooLarge(10_000_000)).toBe('File too large · max 10 MB');
   });
 
+  it('words the other attachment problems, with the limit in the reader\'s digits', () => {
+    expect(en.tooManyFiles(5)).toBe('Too many files · max 5');
+    expect(ar.tooManyFiles(5)).toBe('عدد الملفات كبير · الحد 5');
+    expect(createStrings('ar', { numberingSystem: 'arab' }).tooManyFiles(5)).toBe('عدد الملفات كبير · الحد ٥');
+    expect(en.unsupportedFileType).toBe('File type not supported');
+    expect(ar.unsupportedFileType).toBe('نوع الملف غير مدعوم');
+    expect(en.attachments).toBe('Attachments');
+  });
+
   it('labels citation markers', () => {
     expect(ar.source(1)).toBe('المصدر 1');
     expect(en.source(1)).toBe('Source 1');

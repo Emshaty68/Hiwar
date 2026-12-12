@@ -37,8 +37,8 @@ hiwar/
 │  │  ├─ citation.tsx         CitationMarker + CitationPreview (Radix popover), SourcesButton (the chip)
 │  │  │                       and the SourceList it opens under a reply
 │  │  ├─ composer.tsx         auto-growing textarea (dir from detectDirection), Enter / Shift+Enter / IME,
-│  │  │                       send ↔ stop; attach comes in T4.2
-│  │  └─ attachments.tsx      chips, previews, validation
+│  │  │                       send ↔ stop; paperclip, paste and drop for files (T4.2)
+│  │  └─ attachments.tsx      useAttachments (checks files, owns the preview object URLs) + the chips
 │  └─ adapters/
 │     └─ ai-sdk/              ← the ONLY folder that imports 'ai' or '@ai-sdk/react'
 │        ├─ to-hiwar.ts       UIMessage → HiwarMessage (pure function, unit-tested)
@@ -86,7 +86,7 @@ The components only ever see `HiwarMessage[]` plus callbacks. You can render the
 
 **Source of truth: [`registry/hiwar/core/types.ts`](../registry/hiwar/core/types.ts)** (T1.1). The sketch below shows the shape; the code also exports each part type (`HiwarTextPart`, `HiwarToolPart`, …), `Locale`, `NumberingSystem` and the shared `HiwarChat` interface from §6.
 
-Also in `core/` since T1.1:
+Also in `core/` since T1.1 (and `attachments.ts` since T4.2: `checkFiles` judges files by type, size and count; the defaults are images, PDF and text, 4 MB, 5 files):
 - `direction.ts`: `detectDirection(text, fallback)`. Majority of letters, ties go to the first letter; code, URLs, link targets, e-mails and HTML tags are ignored. `tests/direction-parity.test.ts` checks it agrees with Streamdown on plain prose.
 - `format.ts`: `formatNumber`, `formatFileSize` (Arabic always long unit names: the short ones are "م.ب"; English short except bytes), `pluralCategory`, `localeTag` (always pins `-u-nu-latn` or `-u-nu-arab`: plain `ar-EG`/`ar-SA` default to Arabic-Indic digits).
 - `strings.ts`: `createStrings(locale, { numberingSystem, overrides })` → all UI strings, with plural-aware counts.
@@ -159,7 +159,7 @@ Deliberately left out of v1: reasoning parts, custom `data-*` parts, per-message
 | Know a reply was stopped | `onFinish({ message, messages, isAbort })` → message status `stopped`. Stopped before its first chunk, `message` isn't in `messages`: the hook records the question it answers instead. Retry and edit forget both for the replies they replace |
 | Know a reply failed (T2.4) | `onFinish({ isError })` → message status `error`, with the error `onError(error)` gave just before. Recorded the same two ways as a stop, and forgotten the same way. `useChat` keeps only its latest error and clears it with the next request, so without this a reply that failed mid-way looked complete after the next question, and one that failed before its first chunk disappeared |
 | Retry | `regenerate({ messageId? })` |
-| Edit a user message (T4.1) | `sendMessage({ text, messageId })` replaces it, drops every message after it and asks for a new reply. `useHiwarChat.edit` (T1.3) forgets the stopped and failed marks of the replies it drops. The request is `{ id, messages, trigger: 'submit-message', messageId }` with the edited message last, so the replay route plays its fixture as for any question. The message's other parts (files, T4.2) are not kept: only the text is sent |
+| Edit a user message (T4.1) | `sendMessage({ text, messageId })` replaces it, drops every message after it and asks for a new reply. `useHiwarChat.edit` (T1.3) forgets the stopped and failed marks of the replies it drops. The request is `{ id, messages, trigger: 'submit-message', messageId }` with the edited message last, so the replay route plays its fixture as for any question. A message that has files (T4.2) has no Edit, since only the text would be sent |
 | Approve / reject | `addToolApprovalResponse({ id, approved, reason? })`, which acts on the first part in `approval-requested` with that id, in any message, and on nothing else. The hook (T3.2) finds that reply itself first and does nothing when it finds none, or when the approval is automatic (the SDK does not check `isAutomatic`). It notes the time in `decidedAt` (this device's clock, read when the button is pressed; the first answer's time stays; not kept across a reload, so the card then says just "Approved"), and forgets the reply's stopped or failed mark, since the answer continues it |
 | Continue after a decision | `sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses`. The request is `{ id, messages, trigger: 'submit-message', messageId }`, whose last message is the assistant message that asked, with its part answered. The continuation is added to that message **by id**: a server whose `start` chunk carries another id makes the reply show twice (checked by a test) |
 | Chat status | `'submitted' \| 'streaming' \| 'ready' \| 'error'` → `HiwarChat.status` `streaming` / `idle` / `error` |
