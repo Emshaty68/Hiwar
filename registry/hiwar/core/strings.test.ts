@@ -51,6 +51,11 @@ describe('createStrings', () => {
     expect(en.reasonLabel).toBe('Reason:');
   });
 
+  it('names the box where a message is edited', () => {
+    expect(ar.editMessage).toBe('تعديل رسالتك');
+    expect(en.editMessage).toBe('Edit your message');
+  });
+
   it('lets apps override strings', () => {
     const custom = createStrings('en', { overrides: { send: 'Ask', sources: (n) => `${n} refs` } });
     expect(custom.send).toBe('Ask');

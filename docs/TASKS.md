@@ -213,8 +213,21 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ## M4 · Composer complete
 
-### T4.1 Edit and resend · M
+### T4.1 Edit and resend · M · ✅ done 2026-12-12 (31 new unit tests, 28 new e2e; six choices from the plan review)
 - Edit a user message → messages after it are dropped → resend. **Tests:** e2e; adapter unit. Depends on T1.6, T2.4.
+- **Built:** `useHiwarChat.edit` and its unit tests were already there from T1.3, so this task is the interface and the demo.
+  - **`UserMessage`** (`user-message.tsx`, moved out of `message.tsx`) draws the bubble as before and, given `onEdit`, a pencil button named "Edit" / "تعديل" under it. Pressed, the bubble and the button give way to a box with the text in it (a message of several paragraphs as one text, a blank line between them), focused, the caret at the end. Cancel and Send are under it. Enter sends, Shift+Enter adds a line, Escape cancels, and an input method's Enter or Escape never acts. Send waits for text that is not empty and not what the message already says (ignoring spaces at the ends): asking for the same reply again is Retry. Cancel and Escape give focus back to Edit; the box takes the direction of what is typed, as the Composer does.
+  - **`Message` and `Thread`** take `onEdit`. Thread gives it to every user message, not only the latest, but only while no message is streaming; a box that is open closes when a reply starts. Sending moves focus to the conversation first, since the box goes away, as Retry does. The function Thread passes never changes (AUDIT M8).
+  - **`useAutoGrow`** moved out of `composer.tsx` into `use-auto-grow.ts`, to be shared by the Composer and the box. One new string, `editMessage` ("Edit your message" / "تعديل رسالتك"), the box's name; Send and Cancel reuse `send` and `cancel`.
+  - **Demo:** the page passes `chat.edit`. The replay route needed nothing: an edit is a `submit-message` whose last message is the user's, so the fixture plays as for any question.
+- **Differs from the plan:** the plan had no design for the box and the Figma has none, so it is built from the Composer's tokens (DESIGN.md). Six choices were taken as proposed in the plan review: Edit on every user message while no reply streams; edited in place, not in the Composer; Send needs a changed, non-empty text; focus rules as above; reused strings plus one new one; a pending approval in a dropped reply goes with it.
+- **Tests:**
+  - Unit: `UserMessage` (21: Edit's presence and name, the box opening focused with the caret at the end, several paragraphs, direction, Send gating and trimmed text, Enter / Shift+Enter, Cancel and Escape returning focus, input-method guards, the box closing when `onEdit` goes away); `Message` (3) and `Thread` (5: which messages get Edit, none while a reply streams, a box closing when a reply starts, the latest `onEdit`, focus after sending); the new string.
+  - e2e in the demo (ar and en): edit the first question after two exchanges, which drops the later question and reply and streams a new one, with the request body holding the edited text; Escape and Cancel change nothing; edit after a stopped reply; axe with the box open. Storybook, in both directions and four colour combinations: geometry (end edge, full-width box, 13 px inside the border, 12 px above the buttons, growth to 192 px), colours, a 360 px viewport, axe.
+  - Mutations: 47 deliberate bugs (34 in logic, 13 in styling), all caught. The first run let one through: the 80 % cap on the bubble, because the long story never reached it. The story is longer now.
+  - Visual: no fixture passes `onEdit`, so no baseline changes.
+- **Found on the way:** in the full e2e run, one Markdown colour test (T2.1, en dark) read a theme colour before it had resolved and failed once; it passes alone. Not touched here.
+- **Follow-ups:** editing a message that has files (T4.2): `sendMessage` keeps only the text, so the files of an edited message are dropped until attachments say otherwise. A message that was edited looks like any other: no "edited" mark, and the old text is gone.
 
 ### T4.2 Attachments · L
 - Picker, paste, drag-and-drop; type and size validation (4 MB in the demo); image previews (object URLs revoked); chips with remove. **Tests:** Testing Library validation; Playwright file chooser and drop. Depends on T1.6.
@@ -240,4 +253,4 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ## Next task
 
-**M0 is complete** (T0.1–T0.4); **T1.1–T1.7** are done, except T1.7's Vercel preview, which needs the repo connected to Vercel. **M2 is complete** (T2.1–T2.4). With Retry from T2.4, M1's exit criteria are met but for that preview. D16, from T2.3, waits for review. **M3 is complete** (T3.1 ToolCallCard, T3.2 ApprovalCard and approval flow). Next is **T4.1: Edit and resend**.
+**M0 is complete** (T0.1–T0.4); **T1.1–T1.7** are done, except T1.7's Vercel preview, which needs the repo connected to Vercel. **M2 is complete** (T2.1–T2.4). With Retry from T2.4, M1's exit criteria are met but for that preview. D16, from T2.3, waits for review. **M3 is complete** (T3.1 ToolCallCard, T3.2 ApprovalCard and approval flow). T4.1 (Edit and resend) is built. Next is **T4.2: Attachments**.

@@ -40,6 +40,12 @@ export interface ThreadProps {
    */
   onApprove?: (approvalId: string) => void;
   onReject?: (approvalId: string, reason?: string) => void;
+  /**
+   * Edit a message you sent, e.g. `chat.edit` (T4.1). Every user message gets an Edit button, but only
+   * while no reply is streaming: sending the edit drops everything after that message and asks for a
+   * new reply, which a reply still arriving would collide with.
+   */
+  onEdit?: (messageId: string, text: string) => void;
   className?: string;
 }
 
@@ -51,6 +57,7 @@ export function Thread({
   onRetry,
   onApprove,
   onReject,
+  onEdit,
   className,
 }: ThreadProps) {
   const { dir, locale, strings } = useHiwar();
@@ -63,9 +70,9 @@ export function Thread({
 
   // Adapters give new `retry`, `approve` and `reject` functions with every update; stable ones keep
   // the other messages from re-rendering while a reply streams (AUDIT M8).
-  const handlers = useRef({ onRetry, onApprove, onReject });
+  const handlers = useRef({ onRetry, onApprove, onReject, onEdit });
   useLayoutEffect(() => {
-    handlers.current = { onRetry, onApprove, onReject };
+    handlers.current = { onRetry, onApprove, onReject, onEdit };
   });
   const retry = useCallback(
     (messageId: string) => {
@@ -81,6 +88,16 @@ export function Thread({
     (approvalId: string, reason?: string) => handlers.current.onReject?.(approvalId, reason),
     [],
   );
+  const edit = useCallback(
+    (messageId: string, text: string) => {
+      // The box goes away with the message it edited: keep focus in the conversation rather than on <body>.
+      scrollRef.current?.focus({ preventScroll: true });
+      handlers.current.onEdit?.(messageId, text);
+    },
+    [scrollRef],
+  );
+  // Edit is for the moment no reply is on its way: the new question would collide with it.
+  const editable = onEdit !== undefined && !messages.some((message) => message.status === 'streaming');
   // Retry, Approve and Reject go to the last message alone. A reply shows them once it has ended
   // (MessageActions, ApprovalCard); a question has none.
   const latestId = messages.at(-1)?.id;
@@ -115,6 +132,8 @@ export function Thread({
                   onRetry={message.id === retryId ? retry : undefined}
                   onApprove={message.id === answerId ? approve : undefined}
                   onReject={message.id === answerId ? reject : undefined}
+                  // Only a user message can be edited; replies keep one prop for the whole stream.
+                  onEdit={message.role === 'user' && editable ? edit : undefined}
                 />
               ))}
         </div>

@@ -20,6 +20,8 @@ export interface HiwarStrings {
   copied: string;
   retry: string;
   edit: string;
+  /** Accessible name of the box where a user message is edited (T4.1). */
+  editMessage: string;
   stopped: string;
   errorGeneric: string;
   jumpToLatest: string;
@@ -92,6 +94,7 @@ const messages: Record<Locale, Messages> = {
       copied: 'تم النسخ',
       retry: 'إعادة المحاولة',
       edit: 'تعديل',
+      editMessage: 'تعديل رسالتك',
       stopped: 'توقف الرد',
       errorGeneric: 'حدث خطأ أثناء الرد.',
       jumpToLatest: 'الانتقال إلى الأحدث',
@@ -146,6 +149,7 @@ const messages: Record<Locale, Messages> = {
       copied: 'Copied',
       retry: 'Retry',
       edit: 'Edit',
+      editMessage: 'Edit your message',
       stopped: 'Reply stopped',
       errorGeneric: 'Something went wrong with this reply.',
       jumpToLatest: 'Jump to latest',

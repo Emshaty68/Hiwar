@@ -131,6 +131,7 @@ function Conversation({ scenario, intro }: { scenario: Scenario; intro: ReactNod
         onRetry={chat.retry}
         onApprove={chat.approve}
         onReject={chat.reject}
+        onEdit={chat.edit}
         className="flex-1"
       />
       <div className="mx-auto w-full max-w-[calc(720px+3rem)] shrink-0 p-6">

@@ -420,3 +420,36 @@ describe('Message · approvals (T3.2)', () => {
     });
   });
 });
+
+describe('Message · onEdit (T4.1)', () => {
+  it('gives a user message an Edit button, and sends the new text with the message id', async () => {
+    const onEdit = vi.fn();
+    const events = userEvent.setup();
+    renderIn('en', <Message message={user('Which city?')} onEdit={onEdit} />);
+    await events.click(screen.getByRole('button', { name: 'Edit' }));
+    await events.type(screen.getByRole('textbox'), ' In Spain.{Enter}');
+    expect(onEdit).toHaveBeenCalledExactlyOnceWith('u1', 'Which city? In Spain.');
+  });
+
+  it('is ignored by an assistant reply: no Edit under it', () => {
+    renderIn('en', <Message message={reply('complete', 'A reply.')} onEdit={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+  });
+
+  it('calls the onEdit it is given now: a message that has not changed is not drawn again, a handler that has is', async () => {
+    const first = vi.fn();
+    const latest = vi.fn();
+    const events = userEvent.setup();
+    const ui = (onEdit: (id: string, text: string) => void) => (
+      <HiwarProvider locale="en">
+        <Message message={user('Which city?')} onEdit={onEdit} />
+      </HiwarProvider>
+    );
+    const { rerender } = render(ui(first));
+    rerender(ui(latest));
+    await events.click(screen.getByRole('button', { name: 'Edit' }));
+    await events.type(screen.getByRole('textbox'), ' Now.{Enter}');
+    expect(latest).toHaveBeenCalledExactlyOnceWith('u1', 'Which city? Now.');
+    expect(first).not.toHaveBeenCalled();
+  });
+});
