@@ -63,3 +63,22 @@ export function formatFileSize(locale: Locale, bytes: number, options: FormatOpt
 export function pluralCategory(locale: Locale, count: number): Intl.LDMLPluralRule {
   return new Intl.PluralRules(locale).select(count);
 }
+
+/**
+ * A time of day, hours and minutes in the viewer's time zone: "2:14 PM" / "2:14 م" (Latin digits
+ * unless asked, D7). Takes the ISO 8601 text that `Approval.decidedAt` holds, or a Date. A value that
+ * isn't a time gives '' rather than throwing, so a bad timestamp can't break a render.
+ *
+ * `timeZone` is for tests and for apps that show another zone. Without it a server render and the
+ * browser can differ: render a restored history's times on the client.
+ */
+export function formatTime(
+  locale: Locale,
+  value: string | Date,
+  options: FormatOptions & { timeZone?: string } = {},
+): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const { numberingSystem, timeZone } = options;
+  return new Intl.DateTimeFormat(localeTag(locale, numberingSystem), { hour: 'numeric', minute: '2-digit', timeZone }).format(date);
+}

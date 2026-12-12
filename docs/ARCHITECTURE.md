@@ -120,6 +120,7 @@ export type ToolState =
 
 export interface Approval {
   id: string;
+  requestReason?: string;
   decision?: 'approved' | 'rejected';
   reason?: string;
   decidedAt?: string;
@@ -137,13 +138,16 @@ Deliberately left out of v1: reasoning parts, custom `data-*` parts, per-message
 | `input-streaming` | `input-streaming` | ToolCallCard · running |
 | `input-available` | `running` | ToolCallCard · running |
 | `approval-requested` | `awaiting-approval` | ApprovalCard · pending (shows `approval.requestReason`) |
+| `approval-requested`, `isAutomatic: true` | `running` | ToolCallCard · running (T3.2: the server decides these itself, so there is no `approval` and no ApprovalCard) |
 | `approval-responded`, `approved: true` | `running` | ApprovalCard · approved + ToolCallCard · running |
 | `approval-responded`, `approved: false` | `denied` | ApprovalCard · rejected (until the server sends `output-denied`) |
 | `output-denied` | `denied` | ApprovalCard · rejected |
 | `output-available` | `done` | ToolCallCard · done |
 | `output-error` | `error` | ToolCallCard · failed |
 
-`part.approval` is `{ id, approved?, reason?, requestReason?, isAutomatic? }` → Hiwar `Approval { id, requestReason?, decision?, reason? }`.
+`part.approval` is `{ id, approved?, reason?, requestReason?, isAutomatic? }` → Hiwar `Approval { id, requestReason?, decision?, reason?, decidedAt? }`. The SDK has no time for a decision, so `decidedAt` comes from the hook (below) through `toHiwar`'s `decidedAt` option, a map of approval id → ISO time, and only for a part that has been answered. An approval with `isAutomatic: true` maps to no `Approval` at all; a request that was automatic and then denied is `denied` with no card.
+
+**An approval's card (T3.2).** A call with an `approval` draws an ApprovalCard first and, when the call has a card of its own (`running`, `done`, `error`), its ToolCallCard after it; a denied call has the ApprovalCard alone. The ApprovalCard stays once decided, locked, as the record of what was asked and answered. `Message` gives `onApprove` and `onReject` to it only once the reply has ended (also when it was stopped or failed), and `Thread` gives them to the latest reply only, like Retry: a request in an earlier reply, or with a question asked after it, shows what was asked and nothing to press.
 
 **`useChat` names used by `useHiwarChat`** (v7; several changed since v5):
 
@@ -154,8 +158,8 @@ Deliberately left out of v1: reasoning parts, custom `data-*` parts, per-message
 | Know a reply failed (T2.4) | `onFinish({ isError })` → message status `error`, with the error `onError(error)` gave just before. Recorded the same two ways as a stop, and forgotten the same way. `useChat` keeps only its latest error and clears it with the next request, so without this a reply that failed mid-way looked complete after the next question, and one that failed before its first chunk disappeared |
 | Retry | `regenerate({ messageId? })` |
 | Edit a user message | `sendMessage({ text, messageId })` replaces it and regenerates |
-| Approve / reject | `addToolApprovalResponse({ id, approved, reason? })` |
-| Continue after a decision | `sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses` |
+| Approve / reject | `addToolApprovalResponse({ id, approved, reason? })`, which acts on the first part in `approval-requested` with that id, in any message, and on nothing else. The hook (T3.2) finds that reply itself first and does nothing when it finds none, or when the approval is automatic (the SDK does not check `isAutomatic`). It notes the time in `decidedAt` (this device's clock, read when the button is pressed; the first answer's time stays; not kept across a reload, so the card then says just "Approved"), and forgets the reply's stopped or failed mark, since the answer continues it |
+| Continue after a decision | `sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses`. The request is `{ id, messages, trigger: 'submit-message', messageId }`, whose last message is the assistant message that asked, with its part answered. The continuation is added to that message **by id**: a server whose `start` chunk carries another id makes the reply show twice (checked by a test) |
 | Chat status | `'submitted' \| 'streaming' \| 'ready' \| 'error'` → `HiwarChat.status` `streaming` / `idle` / `error` |
 
 **Replies with nothing to show yet (T1.5).** `useChat` adds a reply's message only with its first chunk. So that every state has a message to show on, `toHiwar` adds an empty assistant message (id `<question id>-reply`, no parts) after the last question while the first chunk is awaited (`streaming`) or when the request failed before any reply (`error`), and after any question whose reply was stopped (`stopped`) or failed (`error`, with its error, T2.4) before it began. `retry(id)` on one of these retries the question it answers. The contract is written on `HiwarChat.messages` in `core/types.ts`, so the SSE adapter (§6) must keep it too.
@@ -229,10 +233,11 @@ export interface HiwarChat {
 
 A fixture is one scripted reply, stored as AI SDK UI message stream chunks (`fixtures/*.ts`), plus metadata (name, locale, what it tests).
 
-- **Demo / e2e:** `POST /api/chat?scenario=<id>&delay=<ms>` (`app/api/chat/route.ts`) replays the chunks with the AI SDK's `simulateReadableStream` + `createUIMessageStreamResponse`, so the real `useChat` → adapter → UI path is exercised. `delay` is 0–2000 ms (default 0); unknown scenario or bad delay → 400 with the list of scenarios. Each reply gets its own message id, `msg-<scenario>-<random>` (T1.7); the demo page asks for `delay=80`. Of the request body only `trigger` is read (T2.4): a retry (`regenerate-message`) replays the fixture's `retry` when it has one, so `ar-error` fails when asked and succeeds when retried. T3.2 reads the messages too.
-- **Stories / unit tests:** `fixtures/fold.ts` folds the same chunks with the AI SDK's `readUIMessageStream` into the final `UIMessage`; `fold(chunks, { upTo: n })` gives a mid-stream snapshot. The adapter (T1.3) turns that into a `HiwarMessage`.
-- **Visual:** the story `Hiwar/Fixtures` (`fixtures/fixtures.stories.tsx`) shows each fixture as the demo does once the reply has ended: the question, then the reply, folded and mapped by `toHiwar`, with status `error` when the chunks end in an `error` chunk (as `useChat` ends such a reply). `e2e/visual/` takes a screenshot of it per direction (T2.2, WORKFLOW.md "Visual tests"). The story lives in `fixtures/` because `ui/` may not import the adapter. `Message` draws text, sources (T2.3) and tool calls (T3.1); until T3.2 it draws no approval card, so the approval fixture shows its text alone.
+- **Demo / e2e:** `POST /api/chat?scenario=<id>&delay=<ms>` (`app/api/chat/route.ts`) replays the chunks with the AI SDK's `simulateReadableStream` + `createUIMessageStreamResponse`, so the real `useChat` → adapter → UI path is exercised. `delay` is 0–2000 ms (default 0); unknown scenario or bad delay → 400 with the list of scenarios. Each reply gets its own message id, `msg-<scenario>-<random>` (T1.7); the demo page asks for `delay=80`. Of the request body two things are read. The `trigger` (T2.4): a retry (`regenerate-message`) replays the fixture's `retry` when it has one, so `ar-error` fails when asked and succeeds when retried. And the last message (T3.2): when it is an assistant message with a tool part in `approval-responded`, the answer to a request for approval, the route replays the fixture's `continuation` for that answer, under the id of the message that asked (a new id would show the reply twice, §4). Anything else, a body that is not JSON or an id that is not a sensible one, replays the fixture itself. A request for approval gets the reply's random part on its id (`<approval id>-<random>`), as the message id does: the SDK answers the first request it finds by id, so one scenario asked twice would otherwise answer the first request from the second one's buttons.
+- **Stories / unit tests:** `fixtures/fold.ts` folds the same chunks with the AI SDK's `readUIMessageStream` into the final `UIMessage`; `fold(chunks, { upTo: n })` gives a mid-stream snapshot, and `fold(chunks, { from })` continues a message, as the SDK does after an approval (T3.2). The adapter (T1.3) turns that into a `HiwarMessage`.
+- **Visual:** the story `Hiwar/Fixtures` (`fixtures/fixtures.stories.tsx`) shows each fixture as the demo does once the reply has ended: the question, then the reply, folded and mapped by `toHiwar`, with status `error` when the chunks end in an `error` chunk (as `useChat` ends such a reply). `e2e/visual/` takes a screenshot of it per direction (T2.2, WORKFLOW.md "Visual tests"). The story lives in `fixtures/` because `ui/` may not import the adapter. `Message` draws text, sources (T2.3), tool calls (T3.1) and approval requests (T3.2); the story gives Approve and Reject to the latest reply, as the demo does, so the approval fixtures show their buttons. Pressing them there does nothing: the answers need the hook.
 - **Building fixtures:** `fixtures/build.ts`. `textReplyChunks()` produces the protocol sequence of a text-only reply (start → start-step → text-start → text-delta… → text-end → finish-step → finish) with fixed-size deltas, split by code point. For fixtures that write their steps out, `textChunks()` gives one text part (text-start → deltas → text-end) and `toolInputChunks()` one tool call's input (tool-input-start → tool-input-delta… → tool-input-available). `fixtures.test.ts` checks that every fixture follows the protocol: `start` first with the message id `msg-<id>`, steps and text parts opened and closed in order, `finish` last (`error` for `ar-error`).
+- **Continuations (T3.2).** A fixture that ends at a request for approval has a `continuation` for each answer: `{ reply, chunks }`, the stream that follows. It starts with `start` (the route puts the asking message's id in it) and the outcome of the call (`tool-output-available`, or `tool-output-denied` after a no) before any step, then one step that says what happened. `fixtures.test.ts` folds each onto the answered reply, as the SDK does: same message id, the call becomes `done` or `denied`, nothing left waiting, the closing text last.
 
 | v1 fixture | Id | What it holds | Built in |
 |---|---|---|---|
@@ -244,7 +249,8 @@ A fixture is one scripted reply, stored as AI SDK UI message stream chunks (`fix
 | Nested list | `ar-nested-list` | A numbered list with bullets two levels deep and inline code | T2.2 |
 | Tool call (done) | `ar-tool` | Text, `searchLessons` with its input and output, then the answer in a second step | T2.2 |
 | Tool call (error) | `en-tool-error` | `getDeploymentStatus` fails (`tool-output-error`), then the reply explains | T2.2 |
-| Approval | `ar-approval` | `deleteDrafts` waits for approval (`tool-approval-request`) | T2.2 |
+| Approval | `ar-approval` | `deleteDrafts` waits for approval (`tool-approval-request`); a continuation for yes (the drafts are deleted) and one for no (nothing was) | T2.2, T3.2 |
+| Approval (English) | `en-approval` | A finished `search_talent`, a few words, then `send_outreach` waits for approval, with the reason the server gives; a continuation for yes and one for no | T3.2 |
 | Citations | `ar-citations` | Two `source-url` parts, and `[1]`, `[1][2]`, `[2]` in the text | T2.2 |
 | Error mid-stream | `ar-error` | Text that stops mid-sentence, then an `error` chunk; its `retry` is the whole reply (T2.4) | T2.2 |
 | Unclosed code fence | `ar-unclosed-fence` | A `tsx` block whose fence never closes, finished with `finishReason: 'length'` | T2.2 |

@@ -14,8 +14,8 @@ import { Message } from './message';
 /**
  * The scrolling conversation (T1.5). It stays pinned to the newest text while a reply streams,
  * unless the user scrolls up; then "Jump to latest" brings them back. One polite live region
- * says when a reply ends, with its first sentence; the streaming text itself is never announced
- * (AUDIT M11).
+ * says when a reply ends, with the first sentence of its last piece of text; the streaming text
+ * itself is never announced (AUDIT M11).
  *
  * Give it a height, e.g. `flex-1` in a full-height column: it scrolls inside itself.
  */
@@ -32,10 +32,27 @@ export interface ThreadProps {
    * once it has finished, stopped or failed: retrying an earlier one would drop everything after it.
    */
   onRetry?: (messageId: string) => void;
+  /**
+   * Answer a tool call that waits for a person's yes, e.g. `chat.approve` and `chat.reject` (T3.2).
+   * Like Retry, Approve and Reject show in the latest reply only, once it has ended: an earlier
+   * request, or one with a question asked after it, shows what was asked and nothing to press.
+   * Both are needed for the buttons to show.
+   */
+  onApprove?: (approvalId: string) => void;
+  onReject?: (approvalId: string, reason?: string) => void;
   className?: string;
 }
 
-export function Thread({ messages, empty, assistantName, trustedLinkHosts, onRetry, className }: ThreadProps) {
+export function Thread({
+  messages,
+  empty,
+  assistantName,
+  trustedLinkHosts,
+  onRetry,
+  onApprove,
+  onReject,
+  className,
+}: ThreadProps) {
   const { dir, locale, strings } = useHiwar();
   const reduceMotion = usePrefersReducedMotion();
   const { scrollRef, contentRef, isAtBottom, scrollToBottom } = useStickToBottom({
@@ -44,22 +61,31 @@ export function Thread({ messages, empty, assistantName, trustedLinkHosts, onRet
   });
   const announcement = useReplyAnnouncement(messages, strings, locale);
 
-  // Adapters give a new `retry` with every update; one stable function keeps the other messages
-  // from re-rendering while a reply streams (AUDIT M8).
-  const onRetryRef = useRef(onRetry);
+  // Adapters give new `retry`, `approve` and `reject` functions with every update; stable ones keep
+  // the other messages from re-rendering while a reply streams (AUDIT M8).
+  const handlers = useRef({ onRetry, onApprove, onReject });
   useLayoutEffect(() => {
-    onRetryRef.current = onRetry;
+    handlers.current = { onRetry, onApprove, onReject };
   });
   const retry = useCallback(
     (messageId: string) => {
       // The button goes away with the reply it was under: keep focus in the conversation rather than on <body>.
       scrollRef.current?.focus({ preventScroll: true });
-      onRetryRef.current?.(messageId);
+      handlers.current.onRetry?.(messageId);
     },
     [scrollRef],
   );
-  // Retry goes to the last message alone. A reply shows it once it has ended (MessageActions); a question has none.
-  const retryId = onRetry ? messages.at(-1)?.id : undefined;
+  // Approve and Reject don't touch focus: their card stays, and moves it to its own result (ApprovalCard).
+  const approve = useCallback((approvalId: string) => handlers.current.onApprove?.(approvalId), []);
+  const reject = useCallback(
+    (approvalId: string, reason?: string) => handlers.current.onReject?.(approvalId, reason),
+    [],
+  );
+  // Retry, Approve and Reject go to the last message alone. A reply shows them once it has ended
+  // (MessageActions, ApprovalCard); a question has none.
+  const latestId = messages.at(-1)?.id;
+  const retryId = onRetry ? latestId : undefined;
+  const answerId = onApprove && onReject ? latestId : undefined;
 
   const jumpToLatest = () => {
     // The button goes away at the bottom: keep focus in the conversation rather than on <body>.
@@ -87,6 +113,8 @@ export function Thread({ messages, empty, assistantName, trustedLinkHosts, onRet
                   assistantName={assistantName}
                   trustedLinkHosts={trustedLinkHosts}
                   onRetry={message.id === retryId ? retry : undefined}
+                  onApprove={message.id === answerId ? approve : undefined}
+                  onReject={message.id === answerId ? reject : undefined}
                 />
               ))}
         </div>
@@ -115,8 +143,9 @@ export function Thread({ messages, empty, assistantName, trustedLinkHosts, onRet
 
 /**
  * What the live region says: nothing while a reply streams, then how it ended: "Reply finished"
- * and its first sentence, "Reply stopped", or the error. Emptied when the next reply starts, so
- * the same words are announced again. A thread that loads already finished says nothing.
+ * and the first sentence of its last piece of text, "Reply stopped", or the error. Emptied when
+ * the next reply starts, so the same words are announced again. A thread that loads already
+ * finished says nothing.
  */
 function useReplyAnnouncement(messages: readonly HiwarMessage[], strings: HiwarStrings, locale: Locale): string {
   const streaming = messages.some((message) => message.status === 'streaming');
@@ -136,8 +165,10 @@ function describeEnd(reply: HiwarMessage | undefined, strings: HiwarStrings, loc
   if (!reply) return '';
   if (reply.status === 'stopped') return strings.stopped;
   if (reply.status === 'error') return strings.errorGeneric;
-  const text = reply.parts.map((part) => (part.type === 'text' ? part.text : '')).join('\n\n');
-  const sentence = firstSentence(text, locale);
+  // The last text, not the first: a reply goes on after a tool call, and after an approval it goes on
+  // in the same message, so what changed is at its end (T3.2).
+  const last = reply.parts.findLast((part) => part.type === 'text' && part.text.trim() !== '');
+  const sentence = last?.type === 'text' ? firstSentence(last.text, locale) : '';
   return sentence ? `${strings.replyFinished}: ${sentence}` : strings.replyFinished;
 }
 

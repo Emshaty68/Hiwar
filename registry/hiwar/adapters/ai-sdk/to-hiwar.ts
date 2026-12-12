@@ -28,6 +28,12 @@ export interface ToHiwarOptions {
   failed?: ReadonlyMap<string, Error | undefined>;
   /** Replies that failed before their first chunk, by the id of the user message they answer. */
   failedBeforeStart?: ReadonlyMap<string, Error | undefined>;
+  /**
+   * When the person decided each approval, as ISO 8601 text by approval id. The AI SDK keeps no
+   * time on a tool part, so the hook records it, on this device, when `approve` or `reject` is
+   * called (T3.2). An approval decided before a reload has none, and shows no time.
+   */
+  decidedAt?: ReadonlyMap<string, string>;
 }
 
 /** Parts Hiwar intentionally doesn't render in v1 (ARCHITECTURE.md §4). */
@@ -39,7 +45,7 @@ const IGNORED_PART_TYPES = new Set(['step-start', 'reasoning', 'reasoning-file',
  * before it, or failed before it, toHiwar adds an empty message after the user's (T1.5).
  */
 export function toHiwar(messages: readonly UIMessage[], options: ToHiwarOptions): HiwarMessage[] {
-  const { status, error, stoppedIds, stoppedBeforeStart, failed, failedBeforeStart } = options;
+  const { status, error, stoppedIds, stoppedBeforeStart, failed, failedBeforeStart, decidedAt } = options;
   const last = messages.at(-1);
   const result: HiwarMessage[] = [];
 
@@ -62,7 +68,7 @@ export function toHiwar(messages: readonly UIMessage[], options: ToHiwarOptions)
       id: message.id,
       role: message.role,
       status: messageStatus,
-      parts: toParts(message),
+      parts: toParts(message, decidedAt),
       ...(messageStatus === 'error' && { error: toError(messageError) }),
     });
 
@@ -108,7 +114,7 @@ function toError(error: Error | undefined): NonNullable<HiwarMessage['error']> {
   return { message: error?.message ?? 'Unknown error', retryable: true };
 }
 
-function toParts(message: UIMessage): HiwarPart[] {
+function toParts(message: UIMessage, decidedAt: ReadonlyMap<string, string> | undefined): HiwarPart[] {
   const parts: HiwarPart[] = [];
   let sourceIndex = 0;
   let fileIndex = 0;
@@ -131,7 +137,7 @@ function toParts(message: UIMessage): HiwarPart[] {
         url: part.url,
       });
     } else if (part.type === 'dynamic-tool' || part.type.startsWith('tool-')) {
-      parts.push(toToolPart(part as ToolLikePart));
+      parts.push(toToolPart(part as ToolLikePart, decidedAt));
     } else if (!IGNORED_PART_TYPES.has(part.type) && !part.type.startsWith('data-')) {
       if (process.env.NODE_ENV === 'development') {
         console.debug(`[hiwar] toHiwar: dropped unknown part type "${part.type}"`);
@@ -150,17 +156,21 @@ interface ToolLikePart {
   input?: unknown;
   output?: unknown;
   errorText?: string;
-  approval?: { id: string; approved?: boolean; reason?: string; requestReason?: string };
+  approval?: { id: string; approved?: boolean; reason?: string; requestReason?: string; isAutomatic?: boolean };
 }
 
-function toToolPart(part: ToolLikePart): HiwarPart {
+function toToolPart(part: ToolLikePart, decidedAt: ReadonlyMap<string, string> | undefined): HiwarPart {
   const name = part.type === 'dynamic-tool' ? (part.toolName ?? 'tool') : part.type.slice('tool-'.length);
-  const approval = part.approval ? toApproval(part.approval) : undefined;
+  // An approval the server decides by itself is the server's business, not the person's: nobody is
+  // asked, so there is no approval to give (and so no ApprovalCard), and the call is just running.
+  // A card that shows what the server decided is later work.
+  const automatic = part.approval?.isAutomatic === true;
+  const approval = part.approval && !automatic ? toApproval(part.approval, decidedAt) : undefined;
   return {
     type: 'tool',
     id: part.toolCallId,
     name,
-    state: toToolState(part.state, part.approval?.approved),
+    state: toToolState(part.state, part.approval?.approved, automatic),
     ...(part.input !== undefined && { input: part.input }),
     ...(part.output !== undefined && { output: part.output }),
     ...(part.errorText !== undefined && { errorText: part.errorText }),
@@ -168,14 +178,15 @@ function toToolPart(part: ToolLikePart): HiwarPart {
   };
 }
 
-function toToolState(state: string, approved: boolean | undefined): ToolState {
+function toToolState(state: string, approved: boolean | undefined, automatic: boolean): ToolState {
   switch (state) {
     case 'input-streaming':
       return 'input-streaming';
     case 'input-available':
       return 'running';
     case 'approval-requested':
-      return 'awaiting-approval';
+      // The person decides, unless the server does: then there is nothing to wait for from them.
+      return automatic ? 'running' : 'awaiting-approval';
     case 'approval-responded':
       // Approved → the tool runs next; rejected → shown as denied until the server confirms.
       return approved ? 'running' : 'denied';
@@ -190,11 +201,14 @@ function toToolState(state: string, approved: boolean | undefined): ToolState {
   }
 }
 
-function toApproval(a: NonNullable<ToolLikePart['approval']>): Approval {
+function toApproval(a: NonNullable<ToolLikePart['approval']>, decidedAt: ReadonlyMap<string, string> | undefined): Approval {
+  // A time only for a decision: the hook records it when the person decides, never before.
+  const at = a.approved !== undefined ? decidedAt?.get(a.id) : undefined;
   return {
     id: a.id,
     ...(a.requestReason !== undefined && { requestReason: a.requestReason }),
     ...(a.approved !== undefined && { decision: a.approved ? 'approved' : 'rejected' }),
     ...(a.reason !== undefined && { reason: a.reason }),
+    ...(at !== undefined && { decidedAt: at }),
   };
 }

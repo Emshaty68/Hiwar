@@ -125,7 +125,14 @@ function Conversation({ scenario, intro }: { scenario: Scenario; intro: ReactNod
 
   return (
     <main className="flex min-h-0 flex-1 flex-col">
-      <Thread messages={chat.messages} empty={intro} onRetry={chat.retry} className="flex-1" />
+      <Thread
+        messages={chat.messages}
+        empty={intro}
+        onRetry={chat.retry}
+        onApprove={chat.approve}
+        onReject={chat.reject}
+        className="flex-1"
+      />
       <div className="mx-auto w-full max-w-[calc(720px+3rem)] shrink-0 p-6">
         <Composer status={chat.status} onSend={chat.send} onStop={chat.stop} defaultValue={scenario.prompt} />
       </div>

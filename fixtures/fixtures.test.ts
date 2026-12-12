@@ -1,5 +1,5 @@
 // @vitest-environment node
-import type { UIMessage, UIMessageChunk } from 'ai';
+import { isToolUIPart, type UIMessage, type UIMessageChunk } from 'ai';
 import { describe, expect, it } from 'vitest';
 import { toHiwar } from '../registry/hiwar/adapters/ai-sdk/to-hiwar';
 import { detectDirection } from '../registry/hiwar/core/direction';
@@ -54,6 +54,7 @@ describe('fixtures', () => {
       'ar-tool',
       'en-tool-error',
       'ar-approval',
+      'en-approval',
       'ar-citations',
       'ar-error',
       'ar-unclosed-fence',
@@ -93,11 +94,17 @@ describe('fixtures', () => {
  * What breaks the protocol's nesting: steps open and close in turn, a text or tool input only
  * inside a step, every text that starts ends and every tool input that starts becomes available
  * (unless the stream is cut off: `open`). The AI SDK would rebuild a tool's input from its
- * deltas alone, so a missing tool-input-available shows nowhere else.
+ * deltas alone, so a missing tool-input-available shows nowhere else. A `continuation` is the
+ * stream after the answer to an approval request: it starts with the outcome of the call that was
+ * answered, before its first step, since the server runs (or denies) the tool before the model speaks.
  */
-function protocolErrors(chunks: readonly UIMessageChunk[], { open }: { open: boolean }): string[] {
+function protocolErrors(
+  chunks: readonly UIMessageChunk[],
+  { open, continuation = false }: { open: boolean; continuation?: boolean },
+): string[] {
   const errors: string[] = [];
   let inStep = false;
+  let steps = 0;
   const texts = new Set<string>();
   const inputs = new Set<string>();
   chunks.forEach((chunk, i) => {
@@ -105,6 +112,9 @@ function protocolErrors(chunks: readonly UIMessageChunk[], { open }: { open: boo
     if (chunk.type === 'start-step') {
       if (inStep) errors.push(`${where}: step already open`);
       inStep = true;
+      steps++;
+    } else if (continuation && steps === 0 && (chunk.type === 'tool-output-available' || chunk.type === 'tool-output-denied')) {
+      // The outcome of the call that was answered.
     } else if (chunk.type === 'finish-step') {
       if (!inStep) errors.push(`${where}: no step open`);
       if (texts.size) errors.push(`${where}: text still open`);
@@ -188,6 +198,22 @@ describe('what each new fixture gives the UI', () => {
     });
   });
 
+  it('en-approval: a search that is done, a few words, then a message that waits for a decision', async () => {
+    const message = await hiwarReply('en-approval');
+    expect(message.status).toBe('complete');
+    expect(partTypes(message.parts)).toEqual(['tool:done', 'text', 'tool:awaiting-approval']);
+    expect(message.parts[0]).toMatchObject({
+      name: 'search_talent',
+      input: { city: 'Riyadh', category: 'model', month: 'March' },
+      output: 'Found 3 matches: Sara A. (سارة), Noura K., Lina M.',
+    });
+    expect(message.parts[2]).toMatchObject({
+      name: 'send_outreach',
+      input: { to: ['sara', 'noura', 'lina'] },
+      approval: { id: 'approval-send-1', requestReason: 'Scout wants to send this message to 3 candidates.' },
+    });
+  });
+
   it('ar-citations: two numbered sources, and a reply that cites both', async () => {
     const message = await hiwarReply('ar-citations');
     expect(partTypes(message.parts)).toEqual(['source', 'source', 'text']);
@@ -221,6 +247,57 @@ describe('what each new fixture gives the UI', () => {
     const { reply, chunks } = fixtures['ar-unclosed-fence'];
     expect(reply.match(/^```/gm)).toHaveLength(1);
     expect(chunks.at(-1)).toEqual({ type: 'finish', finishReason: 'length' });
+  });
+});
+
+describe('approval continuations (T3.2)', () => {
+  const withContinuation = scenarioIds.filter((id) => fixtures[id].continuation !== undefined);
+  const cases = withContinuation.flatMap((id) => [
+    [id, 'approved'],
+    [id, 'rejected'],
+  ] as const);
+
+  /** The reply as useChat has it once the person answered: the request's part carries the decision. */
+  function answered(message: UIMessage, approved: boolean): UIMessage {
+    const parts = message.parts.map((part) =>
+      isToolUIPart(part) && part.state === 'approval-requested'
+        ? { ...part, state: 'approval-responded', approval: { ...part.approval, approved } }
+        : part,
+    );
+    return { ...message, parts } as UIMessage;
+  }
+
+  it('belongs to the two fixtures whose reply ends with a request for approval, and to no other', () => {
+    expect(withContinuation).toEqual(['ar-approval', 'en-approval']);
+  });
+
+  it.each(cases)('%s, %s: follows the stream protocol, in the reply’s own message', (id, answer) => {
+    const { chunks } = fixtures[id].continuation![answer];
+    expect(chunks[0]).toEqual({ type: 'start', messageId: `msg-${id}` });
+    expect(chunks.at(-1)?.type).toBe('finish');
+    expect(protocolErrors(chunks, { open: false, continuation: true })).toEqual([]);
+  });
+
+  it.each(cases)('%s, %s: finishes the call that was waiting, and the reply goes on in the same message', async (id, answer) => {
+    const fixture = fixtures[id];
+    const continuation = fixture.continuation![answer];
+    const approved = answer === 'approved';
+
+    const reply = await fold(fixture.chunks);
+    const continued = await fold(continuation.chunks, { from: answered(reply, approved) });
+    expect(continued.id).toBe(reply.id);
+    expect(textOf(continued)).toBe([fixture.reply, continuation.reply].join('\n\n'));
+
+    const [before] = toHiwar([reply], { status: 'ready' });
+    const [after] = toHiwar([continued], { status: 'ready' });
+    const waiting = before!.parts.find((part) => part.type === 'tool' && part.state === 'awaiting-approval');
+    const call = after!.parts.find((part) => part.type === 'tool' && part.id === (waiting as { id: string }).id);
+    expect(call).toMatchObject({ state: approved ? 'done' : 'denied', approval: { decision: approved ? 'approved' : 'rejected' } });
+    // The result of an approved call; a denied one has none.
+    expect(call && 'output' in call).toBe(approved);
+    // Nothing is left waiting, and the closing words come last.
+    expect(after!.parts.some((part) => part.type === 'tool' && part.state === 'awaiting-approval')).toBe(false);
+    expect(after!.parts.at(-1)).toEqual({ type: 'text', text: continuation.reply });
   });
 });
 

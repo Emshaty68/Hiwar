@@ -1,5 +1,5 @@
 import { useChat } from '@ai-sdk/react';
-import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } from 'ai';
+import { DefaultChatTransport, isToolUIPart, lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } from 'ai';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { HiwarChat } from '../../core/types';
 import { toHiwar } from './to-hiwar';
@@ -15,7 +15,9 @@ import { toHiwar } from './to-hiwar';
  *   called just before it, for the error itself
  * - `sendMessage({ text, messageId })` replaces a message (edit), `regenerate({ messageId })` (retry)
  * - `addToolApprovalResponse({ id, approved, reason })` + `sendAutomaticallyWhen:
- *   lastAssistantMessageIsCompleteWithApprovalResponses` to continue after a decision
+ *   lastAssistantMessageIsCompleteWithApprovalResponses` to continue after a decision. The
+ *   continuation is a new request that carries the message with the decision in it and goes on in
+ *   that same message: the server's `start` chunk must carry its id, or the reply shows twice (T3.2)
  */
 export interface UseHiwarChatOptions {
   /** Chat endpoint. Default `/api/chat`. Works with any backend that sends the UI message stream (e.g. NestJS, D3). */
@@ -36,6 +38,9 @@ export function useHiwarChat(options: UseHiwarChatOptions = {}): HiwarChat {
   // error and clears it with the next request, which made a failed reply look complete (T2.4).
   const [failed, setFailed] = useState<ReadonlyMap<string, Error | undefined>>(() => new Map());
   const [failedBeforeStart, setFailedBeforeStart] = useState<ReadonlyMap<string, Error | undefined>>(() => new Map());
+  // When the person decided each approval, by approval id, on this device's clock. The AI SDK keeps no
+  // time on a tool part, and a decision from before a reload has none: its card shows just "Approved" (T3.2).
+  const [decidedAt, setDecidedAt] = useState<ReadonlyMap<string, string>>(() => new Map());
   // onFinish doesn't carry the error; onError, called just before it, does.
   const lastError = useRef<Error | undefined>(undefined);
   const transport = useMemo(() => new DefaultChatTransport({ api }), [api]);
@@ -72,8 +77,9 @@ export function useHiwarChat(options: UseHiwarChatOptions = {}): HiwarChat {
         stoppedBeforeStart,
         failed,
         failedBeforeStart,
+        decidedAt,
       }),
-    [chat.messages, chat.status, chat.error, stoppedIds, stoppedBeforeStart, failed, failedBeforeStart],
+    [chat.messages, chat.status, chat.error, stoppedIds, stoppedBeforeStart, failed, failedBeforeStart, decidedAt],
   );
 
   // A reply that is about to be replaced is no longer stopped or failed. Without this, a retried
@@ -89,6 +95,25 @@ export function useHiwarChat(options: UseHiwarChatOptions = {}): HiwarChat {
   const { messages: uiMessages, sendMessage, stop, regenerate, addToolApprovalResponse } = chat;
   const status: HiwarChat['status'] =
     chat.status === 'submitted' || chat.status === 'streaming' ? 'streaming' : chat.status === 'error' ? 'error' : 'idle';
+
+  // The person's answer to an approval (T3.2): when they gave it, and the answer itself, which the SDK
+  // follows with the rest of the reply (sendAutomaticallyWhen). Only a pending approval takes one. An id
+  // that is unknown or already answered does nothing, and neither does one the server decides itself:
+  // the SDK would accept an answer to that, but its docs say to answer manual approvals only.
+  const decide = useCallback(
+    (approvalId: string, approved: boolean, reason?: string) => {
+      const reply = uiMessages.find((message) => message.parts.some((part) => isPendingApproval(part, approvalId)));
+      if (!reply) return;
+      // The time of the press, read here: React runs an updater later, at render. And kept from the first
+      // answer: a second one for the same approval can't move it.
+      const at = new Date().toISOString();
+      setDecidedAt((prev) => (prev.has(approvalId) ? prev : new Map(prev).set(approvalId, at)));
+      // The rest of the reply goes on in this same message, so it is no longer stopped or failed.
+      forgetEndings([reply]);
+      void addToolApprovalResponse({ id: approvalId, approved, ...(reason ? { reason } : {}) });
+    },
+    [uiMessages, forgetEndings, addToolApprovalResponse],
+  );
 
   return useMemo<HiwarChat>(
     () => ({
@@ -115,11 +140,17 @@ export function useHiwarChat(options: UseHiwarChatOptions = {}): HiwarChat {
         if (from >= 0) forgetEndings(uiMessages.slice(from));
         void sendMessage({ text, messageId });
       },
-      approve: (approvalId) => void addToolApprovalResponse({ id: approvalId, approved: true }),
-      reject: (approvalId, reason) =>
-        void addToolApprovalResponse({ id: approvalId, approved: false, ...(reason ? { reason } : {}) }),
+      approve: (approvalId) => decide(approvalId, true),
+      reject: (approvalId, reason) => decide(approvalId, false, reason),
     }),
-    [messages, status, uiMessages, forgetEndings, sendMessage, stop, regenerate, addToolApprovalResponse],
+    [messages, status, uiMessages, forgetEndings, decide, sendMessage, stop, regenerate],
+  );
+}
+
+/** A tool part that still waits for the person's answer to `approvalId`: not answered, not the server's own. */
+function isPendingApproval(part: UIMessage['parts'][number], approvalId: string): boolean {
+  return (
+    isToolUIPart(part) && part.state === 'approval-requested' && part.approval.id === approvalId && !part.approval.isAutomatic
   );
 }
 

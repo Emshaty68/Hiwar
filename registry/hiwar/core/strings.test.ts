@@ -46,6 +46,11 @@ describe('createStrings', () => {
     expect(en.source(1)).toBe('Source 1');
   });
 
+  it('labels the reason a person gave for rejecting, to put before it', () => {
+    expect(ar.reasonLabel).toBe('السبب:');
+    expect(en.reasonLabel).toBe('Reason:');
+  });
+
   it('lets apps override strings', () => {
     const custom = createStrings('en', { overrides: { send: 'Ask', sources: (n) => `${n} refs` } });
     expect(custom.send).toBe('Ask');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatFileSize, formatNumber, localeTag, pluralCategory } from './format';
+import { formatFileSize, formatNumber, formatTime, localeTag, pluralCategory } from './format';
 
 const ARABIC_INDIC_DIGIT = /[٠-٩]/;
 
@@ -69,5 +69,45 @@ describe('pluralCategory', () => {
 
   it('gives English one/other', () => {
     expect([0, 1, 2].map((n) => pluralCategory('en', n))).toEqual(['other', 'one', 'other']);
+  });
+});
+
+describe('formatTime', () => {
+  // 14:14 UTC. A fixed zone keeps the answers the same on every machine.
+  const at = '2026-12-12T14:14:00Z';
+  // Some ICU versions put a narrow no-break space before "PM"; the words and the digits are what matter here.
+  const plain = (text: string) => text.replace(/ /g, ' ');
+
+  it('gives hours and minutes with the language’s own AM/PM, in Latin digits by default (D7)', () => {
+    expect(plain(formatTime('en', at, { timeZone: 'UTC' }))).toBe('2:14 PM');
+    expect(plain(formatTime('ar', at, { timeZone: 'UTC' }))).toBe('2:14 م');
+    expect(formatTime('ar', at, { timeZone: 'UTC' })).not.toMatch(ARABIC_INDIC_DIGIT);
+  });
+
+  it('uses Arabic-Indic digits when asked', () => {
+    expect(plain(formatTime('ar', at, { numberingSystem: 'arab', timeZone: 'UTC' }))).toBe('٢:١٤ م');
+  });
+
+  it('shows the time in the zone it is given', () => {
+    // Riyadh is UTC+3 all year.
+    expect(plain(formatTime('en', at, { timeZone: 'Asia/Riyadh' }))).toBe('5:14 PM');
+    expect(plain(formatTime('ar', at, { timeZone: 'Asia/Riyadh' }))).toBe('5:14 م');
+  });
+
+  it('keeps the minutes at two digits, and reads just after midnight as 12', () => {
+    expect(plain(formatTime('en', '2026-12-12T00:05:00Z', { timeZone: 'UTC' }))).toBe('12:05 AM');
+    expect(plain(formatTime('ar', '2026-12-12T00:05:00Z', { timeZone: 'UTC' }))).toBe('12:05 ص');
+  });
+
+  it('takes a Date as well as ISO text', () => {
+    expect(formatTime('en', new Date(at), { timeZone: 'UTC' })).toBe(formatTime('en', at, { timeZone: 'UTC' }));
+  });
+
+  it.each(['', 'not a time', '2026-13-45T99:99:99Z'])('gives nothing for %j, instead of throwing', (bad) => {
+    expect(formatTime('en', bad)).toBe('');
+  });
+
+  it('gives nothing for an invalid Date', () => {
+    expect(formatTime('ar', new Date(Number.NaN))).toBe('');
   });
 });

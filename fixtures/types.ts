@@ -25,4 +25,17 @@ export interface Fixture {
    * ar-error has one: its retry succeeds, so Retry can be seen recovering a failed reply (T2.4).
    */
   retry?: { reply: string; chunks: UIMessageChunk[] };
+  /**
+   * What follows the person's answer to the approval request the reply ends with (T3.2). The reply
+   * goes on in the same message, so these chunks are folded onto it, not read alone: the first
+   * `start` carries the reply's own id, then the call's result (approved) or its denial (rejected),
+   * then a last step with the closing text. The replay route sends the one that matches the answer.
+   */
+  continuation?: { approved: Continuation; rejected: Continuation };
+}
+
+export interface Continuation {
+  /** The text the continuation adds to the reply, not the whole reply. */
+  reply: string;
+  chunks: UIMessageChunk[];
 }

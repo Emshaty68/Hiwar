@@ -1,10 +1,11 @@
 'use client';
 
 import { LoaderCircleIcon, SparkleIcon, TriangleAlertIcon } from 'lucide-react';
-import { memo } from 'react';
+import { Fragment, memo } from 'react';
 import { cn } from '@/lib/utils';
 import { detectDirection } from '../core/direction';
 import type { HiwarMessage, HiwarPart, HiwarSourcePart } from '../core/types';
+import { ApprovalCard } from './approval-card';
 import { useHiwar } from './hiwar-provider';
 import { Markdown } from './markdown';
 import { MessageActions } from './message-actions';
@@ -17,7 +18,8 @@ import { ToolCallCard } from './tool-call-card';
  *
  * Renders text and sources (T2.3): `[n]` in the text is a citation marker, and the sources are
  * listed under the reply. Under a reply, Copy and Retry (T2.4). A tool call is a card among the
- * text, in the order it came (T3.1). Approvals come in T3.2, files in T4.
+ * text, in the order it came (T3.1). A call that needs a yes comes first as an ApprovalCard, and
+ * keeps it once decided, with the call's own card after it (T3.2). Files come in T4.
  */
 export interface MessageProps {
   message: HiwarMessage;
@@ -27,6 +29,13 @@ export interface MessageProps {
   trustedLinkHosts?: readonly string[];
   /** Asks for this reply again; Retry shows under the reply only when this is given (MessageActions). */
   onRetry?: (messageId: string) => void;
+  /**
+   * Answer an approval request in this reply (T3.2). A request shows Approve and Reject when both are
+   * given and the reply has ended, also when it was stopped or failed; while it streams, or without
+   * them, it shows what is asked and nothing to press (ApprovalCard).
+   */
+  onApprove?: (approvalId: string) => void;
+  onReject?: (approvalId: string, reason?: string) => void;
   className?: string;
 }
 
@@ -35,6 +44,8 @@ export const Message = memo(function Message({
   assistantName,
   trustedLinkHosts,
   onRetry,
+  onApprove,
+  onReject,
   className,
 }: MessageProps) {
   return message.role === 'user' ? (
@@ -45,6 +56,8 @@ export const Message = memo(function Message({
       name={assistantName}
       trustedLinkHosts={trustedLinkHosts}
       onRetry={onRetry}
+      onApprove={onApprove}
+      onReject={onReject}
       className={className}
     />
   );
@@ -77,12 +90,16 @@ function AssistantMessage({
   name,
   trustedLinkHosts,
   onRetry,
+  onApprove,
+  onReject,
   className,
 }: {
   message: HiwarMessage;
   name?: string;
   trustedLinkHosts?: readonly string[];
   onRetry?: (messageId: string) => void;
+  onApprove?: (approvalId: string) => void;
+  onReject?: (approvalId: string, reason?: string) => void;
   className?: string;
 }) {
   const { locale, strings } = useHiwar();
@@ -96,6 +113,9 @@ function AssistantMessage({
   const sources = message.parts.filter((part): part is HiwarSourcePart => part.type === 'source');
   // A failed tool call asks for the whole reply again, like Retry under it: once the reply has ended.
   const retry = onRetry && !streaming ? () => onRetry(message.id) : undefined;
+  // A request is answered once its reply has ended, as Retry is: while the reply streams there is
+  // nothing to decide yet, or the answer already given is being followed.
+  const answerable = !streaming;
 
   return (
     <div
@@ -128,7 +148,14 @@ function AssistantMessage({
             </Markdown>
           );
         }
-        return part.type === 'tool' ? <ToolCallCard key={index} part={part} onRetry={retry} /> : null;
+        if (part.type !== 'tool') return null;
+        // Each draws nothing for the states that aren't its own: the approval is first, the call's card follows.
+        return (
+          <Fragment key={index}>
+            <ApprovalCard part={part} onApprove={answerable ? onApprove : undefined} onReject={answerable ? onReject : undefined} />
+            <ToolCallCard part={part} onRetry={retry} />
+          </Fragment>
+        );
       })}
 
       {waiting && (
@@ -169,6 +196,8 @@ function sameProps(prev: MessageProps, next: MessageProps): boolean {
     prev.assistantName === next.assistantName &&
     prev.className === next.className &&
     prev.onRetry === next.onRetry &&
+    prev.onApprove === next.onApprove &&
+    prev.onReject === next.onReject &&
     (prev.trustedLinkHosts ?? []).join('\n') === (next.trustedLinkHosts ?? []).join('\n') &&
     sameMessage(prev.message, next.message)
   );
