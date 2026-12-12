@@ -2,6 +2,7 @@ import { act, configure, getConfig, renderHook, waitFor } from '@testing-library
 import { createUIMessageStreamResponse, simulateReadableStream, type UIMessageChunk } from 'ai';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixtures, getFixture } from '@/fixtures';
+import { textChunks } from '@/fixtures/build';
 import { useHiwarChat } from './use-hiwar-chat';
 
 /**
@@ -17,10 +18,21 @@ afterAll(() => configure({ asyncUtilTimeout: defaultWait }));
  * Drives the real useChat → DefaultChatTransport → SSE parsing path. Only `fetch` is faked:
  * it answers like /api/chat, replaying the fixture named in `?scenario=` with an optional delay.
  */
-let requests: { url: string; body: { messages: { id: string; role: string }[] } }[] = [];
+let requests: { url: string; body: { trigger?: string; messageId?: string; messages: { id: string; role: string }[] } }[] = [];
 
-/** Replies for `?scenario=scripted`, one per request, for flows no fixture covers yet (approvals: T3.2). */
-let scripted: UIMessageChunk[][] = [];
+/**
+ * Replies for `?scenario=scripted`, one per request, for flows no fixture covers: chunks that end,
+ * or a stream that stays open (`openStream`), so a test can stop the reply where it stands.
+ */
+let scripted: (UIMessageChunk[] | ReadableStream<UIMessageChunk>)[] = [];
+
+/** A reply that sends `chunks` and then waits, with no end, until the client stops it. */
+const openStream = (chunks: UIMessageChunk[]) =>
+  new ReadableStream<UIMessageChunk>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(chunk);
+    },
+  });
 
 /** For the next request only: wait this long before its first chunk (to stop before any text arrives). */
 let slowStartMs = 0;
@@ -42,7 +54,8 @@ beforeEach(() => {
       return new Response('upstream model unavailable', { status: 500 });
     }
     if (url.searchParams.get('scenario') === 'scripted') {
-      return createUIMessageStreamResponse({ stream: simulateReadableStream({ chunks: scripted.shift() ?? [] }) });
+      const next = scripted.shift() ?? [];
+      return createUIMessageStreamResponse({ stream: Array.isArray(next) ? simulateReadableStream({ chunks: next }) : next });
     }
     const fixture = getFixture(url.searchParams.get('scenario') ?? '');
     if (!fixture) return new Response('unknown scenario', { status: 400 });
@@ -59,6 +72,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 const textOf = (parts: { type: string; text?: string }[]) => parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
@@ -162,44 +176,196 @@ describe('useHiwarChat', () => {
     expect(result.current.messages[1]!.status).toBe('complete');
   });
 
-  it.each([
-    ['approve', true, 'done'],
-    ['reject', false, 'denied'],
-  ] as const)('%s answers the approval request and continues the reply', async (action, approved, finalState) => {
+  describe('approvals (T3.2)', () => {
     const call = { toolCallId: 'call-1' };
-    scripted.push(
-      [
-        { type: 'start', messageId: 'msg-approval' },
-        { type: 'start-step' },
-        { type: 'tool-input-available', ...call, toolName: 'send_outreach', input: { to: 'sara' }, dynamic: true },
-        { type: 'tool-approval-request', ...call, approvalId: 'ap-1' },
-        { type: 'finish-step' },
-        { type: 'finish' },
-      ],
-      [
-        { type: 'start', messageId: 'msg-approval' },
-        approved
-          ? { type: 'tool-output-available', ...call, output: { sent: true }, dynamic: true }
-          : { type: 'tool-output-denied', ...call },
-        { type: 'finish' },
-      ],
-    );
-    const { result } = renderHook(() => useHiwarChat({ api: '/api/chat?scenario=scripted', throttleMs: 0 }));
-    const tool = () => result.current.messages[1]?.parts.find((p) => p.type === 'tool');
+    /** A reply that asks for approval to send a message, and ends there, as the AI SDK's stream does. */
+    const asking = (messageId: string, request: { isAutomatic?: boolean } = {}): UIMessageChunk[] => [
+      { type: 'start', messageId },
+      { type: 'start-step' },
+      { type: 'tool-input-available', ...call, toolName: 'send_outreach', input: { to: 'sara' }, dynamic: true },
+      { type: 'tool-approval-request', ...call, approvalId: 'ap-1', ...request },
+      { type: 'finish-step' },
+      { type: 'finish' },
+    ];
+    /** The rest of the reply once the answer is in: the call's result or its denial, then a sentence. */
+    const continuing = (messageId: string, approved: boolean): UIMessageChunk[] => [
+      { type: 'start', messageId },
+      approved
+        ? { type: 'tool-output-available', ...call, output: { sent: true }, dynamic: true }
+        : { type: 'tool-output-denied', ...call },
+      { type: 'start-step' },
+      ...textChunks('text-1', approved ? 'Sent.' : 'Not sent.'),
+      { type: 'finish-step' },
+      { type: 'finish' },
+    ];
+    /** The chunks of `asking`, up to the request: where a reply can be cut off with the card still waiting. */
+    const upToTheRequest = (messageId: string) => asking(messageId).slice(0, 4);
 
-    act(() => result.current.send('أرسل الرسالة'));
-    await waitFor(() => expect(tool()).toMatchObject({ state: 'awaiting-approval', approval: { id: 'ap-1' } }));
-    await waitFor(() => expect(result.current.status).toBe('idle'));
-    expect(requests).toHaveLength(1);
+    const setup = () => {
+      const { result } = renderHook(() => useHiwarChat({ api: '/api/chat?scenario=scripted', throttleMs: 0 }));
+      /** The call, in the reply to the question. */
+      const tool = () => result.current.messages[1]?.parts.find((part) => part.type === 'tool');
+      return { result, tool };
+    };
+    /** Time for the SDK's own work, queued behind an answer, to happen if it is going to. */
+    const letTheSdkRun = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 100)));
 
-    act(() => (action === 'approve' ? result.current.approve('ap-1') : result.current.reject('ap-1', 'مدينة خاطئة')));
+    it.each([
+      ['approve', true, 'done', 'Sent.'],
+      ['reject', false, 'denied', 'Not sent.'],
+    ] as const)('%s answers the request, notes when, and the reply goes on in the message that asked', async (action, approved, finalState, closing) => {
+      // Only the clock is faked: the streams and waitFor keep their real timers.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      scripted.push(asking('msg-approval'), continuing('msg-approval', approved));
+      const { result, tool } = setup();
 
-    await waitFor(() => expect(requests).toHaveLength(2));
-    await waitFor(() => expect(tool()).toMatchObject({ state: finalState }));
-    const sent = requests[1]!.body.messages.at(-1) as unknown as { parts: { approval?: { approved?: boolean; reason?: string } }[] };
-    const answer = sent.parts.find((p) => p.approval)!.approval!;
-    expect(answer.approved).toBe(approved);
-    expect(answer.reason).toBe(approved ? undefined : 'مدينة خاطئة');
+      act(() => result.current.send('أرسل الرسالة'));
+      await waitFor(() => expect(tool()).toMatchObject({ state: 'awaiting-approval', approval: { id: 'ap-1' } }));
+      await waitFor(() => expect(result.current.status).toBe('idle'));
+      expect(requests).toHaveLength(1);
+      // Asked, not decided: no decision and no time yet.
+      expect(tool()).not.toHaveProperty('approval.decidedAt');
+
+      vi.setSystemTime(new Date('2026-12-12T14:14:00Z'));
+      act(() => (action === 'approve' ? result.current.approve('ap-1') : result.current.reject('ap-1', 'مدينة خاطئة')));
+
+      await waitFor(() => expect(requests).toHaveLength(2));
+      await waitFor(() => expect(tool()).toMatchObject({ state: finalState }));
+      await waitFor(() => expect(result.current.status).toBe('idle'));
+
+      // The reply went on in the message that asked: there is no second one, and the call keeps its answer.
+      expect(roles(result.current.messages)).toEqual(['user:complete', 'assistant:complete']);
+      expect(result.current.messages[1]!.id).toBe('msg-approval');
+      expect(textOf(result.current.messages[1]!.parts)).toBe(closing);
+      expect(tool()).toMatchObject({
+        approval: {
+          id: 'ap-1',
+          decision: approved ? 'approved' : 'rejected',
+          decidedAt: '2026-12-12T14:14:00.000Z',
+          ...(approved ? {} : { reason: 'مدينة خاطئة' }),
+        },
+      });
+
+      // What the server was sent: the same message, with the answer in its tool part.
+      expect(requests[1]!.body.trigger).toBe('submit-message');
+      expect(requests[1]!.body.messageId).toBe('msg-approval');
+      const sent = requests[1]!.body.messages.at(-1) as unknown as {
+        id: string;
+        parts: { state?: string; approval?: { approved?: boolean; reason?: string } }[];
+      };
+      expect(sent.id).toBe('msg-approval');
+      const answered = sent.parts.find((part) => part.approval)!;
+      expect(answered.state).toBe('approval-responded');
+      expect(answered.approval!.approved).toBe(approved);
+      expect(answered.approval!.reason).toBe(approved ? undefined : 'مدينة خاطئة');
+    });
+
+    it('shows the reply twice when the continuation comes under another message id (so the replay route reuses the id)', async () => {
+      scripted.push(asking('msg-approval'), continuing('msg-other', true));
+      const { result, tool } = setup();
+      act(() => result.current.send('أرسل الرسالة'));
+      await waitFor(() => expect(tool()).toMatchObject({ state: 'awaiting-approval' }));
+      await waitFor(() => expect(result.current.status).toBe('idle'));
+
+      act(() => result.current.approve('ap-1'));
+      await waitFor(() => expect(requests).toHaveLength(2));
+      await waitFor(() => expect(result.current.status).toBe('idle'));
+      expect(result.current.messages.slice(1).map((message) => message.id)).toEqual(['msg-approval', 'msg-other']);
+    });
+
+    it('keeps the time of the first answer when a second comes before the card has locked', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      scripted.push(asking('msg-approval'), continuing('msg-approval', true));
+      const { result, tool } = setup();
+      act(() => result.current.send('أرسل الرسالة'));
+      await waitFor(() => expect(tool()).toMatchObject({ state: 'awaiting-approval' }));
+      await waitFor(() => expect(result.current.status).toBe('idle'));
+
+      vi.setSystemTime(new Date('2026-12-12T14:14:00Z'));
+      act(() => {
+        result.current.approve('ap-1');
+        vi.setSystemTime(new Date('2026-12-12T14:14:05Z'));
+        // The same render: it still has the request waiting, as a card with its buttons still on screen would.
+        result.current.approve('ap-1');
+      });
+      await waitFor(() => expect(requests).toHaveLength(2));
+      await waitFor(() => expect(result.current.status).toBe('idle'));
+      await letTheSdkRun();
+
+      expect(requests).toHaveLength(2);
+      expect(tool()).toMatchObject({ state: 'done', approval: { decision: 'approved', decidedAt: '2026-12-12T14:14:00.000Z' } });
+    });
+
+    it('does nothing for an approval that is not waiting: an id it does not know, or one already answered', async () => {
+      scripted.push(asking('msg-approval'), continuing('msg-approval', true));
+      const { result, tool } = setup();
+      act(() => result.current.send('أرسل الرسالة'));
+      await waitFor(() => expect(tool()).toMatchObject({ state: 'awaiting-approval' }));
+      await waitFor(() => expect(result.current.status).toBe('idle'));
+
+      act(() => result.current.approve('no-such-approval'));
+      await letTheSdkRun();
+      expect(requests).toHaveLength(1);
+      expect(tool()).toMatchObject({ state: 'awaiting-approval' });
+
+      act(() => result.current.approve('ap-1'));
+      await waitFor(() => expect(requests).toHaveLength(2));
+      await waitFor(() => expect(result.current.status).toBe('idle'));
+
+      act(() => result.current.reject('ap-1', 'too late'));
+      await letTheSdkRun();
+      expect(requests).toHaveLength(2);
+      expect(tool()).toMatchObject({ state: 'done', approval: { decision: 'approved' } });
+    });
+
+    it('leaves an approval the server decides itself alone: there is none to answer, and an answer is not sent', async () => {
+      scripted.push(asking('msg-approval', { isAutomatic: true }), continuing('msg-approval', true));
+      const { result, tool } = setup();
+      act(() => result.current.send('أرسل الرسالة'));
+      await waitFor(() => expect(tool()).toMatchObject({ state: 'running' }));
+      await waitFor(() => expect(result.current.status).toBe('idle'));
+      expect(tool()).not.toHaveProperty('approval');
+
+      // The SDK would take this answer and send the reply on; the person was never the one to give it.
+      act(() => result.current.approve('ap-1'));
+      await letTheSdkRun();
+      expect(requests).toHaveLength(1);
+      expect(tool()).toMatchObject({ state: 'running' });
+    });
+
+    it('a reply the person stopped, its request still waiting, is no longer stopped once they answer', async () => {
+      scripted.push(openStream(upToTheRequest('msg-approval')), continuing('msg-approval', true));
+      const { result, tool } = setup();
+      act(() => result.current.send('أرسل الرسالة'));
+      await waitFor(() => expect(tool()).toMatchObject({ state: 'awaiting-approval' }));
+
+      act(() => result.current.stop());
+      await waitFor(() => expect(roles(result.current.messages)).toEqual(['user:complete', 'assistant:stopped']));
+      expect(tool()).toMatchObject({ state: 'awaiting-approval' });
+
+      act(() => result.current.approve('ap-1'));
+      await waitFor(() => expect(requests).toHaveLength(2));
+      await waitFor(() => expect(result.current.status).toBe('idle'));
+      expect(roles(result.current.messages)).toEqual(['user:complete', 'assistant:complete']);
+      expect(textOf(result.current.messages[1]!.parts)).toBe('Sent.');
+    });
+
+    it('a reply that failed, its request still waiting, is no longer failed once they answer', async () => {
+      scripted.push([...upToTheRequest('msg-approval'), { type: 'error', errorText: ERROR_TEXT }], continuing('msg-approval', false));
+      const { result, tool } = setup();
+      act(() => result.current.send('أرسل الرسالة'));
+      await waitFor(() => expect(result.current.status).toBe('error'));
+      expect(roles(result.current.messages)).toEqual(['user:complete', 'assistant:error']);
+      expect(tool()).toMatchObject({ state: 'awaiting-approval' });
+
+      act(() => result.current.reject('ap-1'));
+      await waitFor(() => expect(requests).toHaveLength(2));
+      await waitFor(() => expect(result.current.status).toBe('idle'));
+      expect(roles(result.current.messages)).toEqual(['user:complete', 'assistant:complete']);
+      expect(result.current.messages[1]!.error).toBeUndefined();
+      expect(tool()).toMatchObject({ state: 'denied', approval: { decision: 'rejected' } });
+      expect(tool()).not.toHaveProperty('approval.reason');
+    });
   });
 
   it('reports a failed request as an error on the chat', async () => {

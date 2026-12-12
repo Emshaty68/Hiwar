@@ -180,6 +180,62 @@ describe('toHiwar · tool parts', () => {
     );
     expect(a!.parts[0]).toMatchObject({ type: 'tool', name: 'send_outreach', state: 'running' });
   });
+
+  describe('when the person decided (T3.2)', () => {
+    const at = '2026-12-12T14:14:00.000Z';
+    /** The approval of a call in `state`, with the hook's record of when each approval was decided. */
+    const approvalOf = (state: string, approval: object, decidedAt?: ReadonlyMap<string, string>) => {
+      const part = { ...base, state, approval: { id: 'ap1', ...approval } };
+      const [, a] = toHiwar([user('u', 'q'), assistant('a', [part])], { status: 'ready', ...(decidedAt && { decidedAt }) });
+      const tool = a!.parts[0];
+      if (tool?.type !== 'tool') throw new Error('expected a tool part');
+      return tool.approval;
+    };
+
+    it.each([
+      ['approval-responded', { approved: true }, { decision: 'approved' }],
+      ['approval-responded', { approved: false, reason: 'wrong city' }, { decision: 'rejected', reason: 'wrong city' }],
+      // The call goes on after the decision, and its card keeps the time.
+      ['output-available', { approved: true }, { decision: 'approved' }],
+      ['output-denied', { approved: false }, { decision: 'rejected' }],
+    ] as const)('%s %j: the approval has the time the hook recorded', (state, approval, expected) => {
+      expect(approvalOf(state, approval, new Map([['ap1', at]]))).toEqual({ id: 'ap1', ...expected, decidedAt: at });
+    });
+
+    it('has no time for an approval that is still waiting, nor for a decision the hook was not told of', () => {
+      // Waiting: nothing is decided yet, whatever the record holds (an id the hook reuses can't leak a time).
+      expect(approvalOf('approval-requested', {}, new Map([['ap1', at]]))).toEqual({ id: 'ap1' });
+      // Decided before a reload: the history has the decision, not its time.
+      expect(approvalOf('approval-responded', { approved: true }, new Map([['other', at]]))).toEqual({ id: 'ap1', decision: 'approved' });
+      expect(approvalOf('approval-responded', { approved: true })).toEqual({ id: 'ap1', decision: 'approved' });
+    });
+  });
+
+  describe('an approval the server decides itself (isAutomatic, T3.2)', () => {
+    // Nobody is asked, so there is no approval for a card to show, and the call is just running.
+    it.each([
+      ['approval-requested', { isAutomatic: true }, {}, 'running'],
+      ['approval-responded', { isAutomatic: true, approved: true }, {}, 'running'],
+      ['approval-responded', { isAutomatic: true, approved: false }, {}, 'denied'],
+      ['output-available', { isAutomatic: true, approved: true }, { output: { count: 3 } }, 'done'],
+      ['output-denied', { isAutomatic: true, approved: false }, {}, 'denied'],
+    ] as const)('%s %j → %s, with no approval', (state, approval, extra, expectedState) => {
+      const part = { ...base, state, approval: { id: 'ap1', ...approval }, ...extra };
+      const [, a] = toHiwar([user('u', 'q'), assistant('a', [part])], { status: 'ready', decidedAt: new Map([['ap1', '2026-12-12T14:14:00.000Z']]) });
+      const tool = a!.parts[0];
+      if (tool?.type !== 'tool') throw new Error('expected a tool part');
+      expect(tool.state).toBe(expectedState);
+      expect(tool).not.toHaveProperty('approval');
+    });
+
+    it('is told apart from a manual one by the flag alone', () => {
+      const [, a] = toHiwar(
+        [user('u', 'q'), assistant('a', [{ ...base, state: 'approval-requested', approval: { id: 'ap1', isAutomatic: false } }])],
+        { status: 'ready' },
+      );
+      expect(a!.parts[0]).toMatchObject({ state: 'awaiting-approval', approval: { id: 'ap1' } });
+    });
+  });
 });
 
 describe('toHiwar · sources, files and dropped parts', () => {

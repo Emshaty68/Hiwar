@@ -12,7 +12,8 @@ import { fixtures, type ScenarioId, scenarioIds } from './index';
  * adapter, so it is what the app sees. The toolbar switches language, direction and theme.
  * e2e/visual takes a screenshot of each story in both directions (T2.2, D10).
  *
- * Messages show text, sources (T2.3) and tool calls (T3.1): approvals come with T3.2.
+ * Messages show text, sources (T2.3), tool calls (T3.1) and approvals (T3.2). A reply that ends
+ * with a request for approval shows it with its buttons, as the demo does for the latest reply.
  */
 async function conversationOf(id: ScenarioId): Promise<HiwarMessage[]> {
   const fixture = fixtures[id];
@@ -23,13 +24,20 @@ async function conversationOf(id: ScenarioId): Promise<HiwarMessage[]> {
   return toHiwar([question, reply], failure ? { status: 'error', error: new Error(failure.errorText) } : { status: 'ready' });
 }
 
-/** The thread's column (thread.tsx) without its scrolling, so a screenshot gets all of it. */
+const noop = () => {};
+
+/**
+ * The thread's column (thread.tsx) without its scrolling, so a screenshot gets all of it. Only the
+ * latest reply can be answered, as in the thread: the handlers do nothing here, they are what makes
+ * a pending request show its buttons.
+ */
 function Conversation({ messages }: { messages: readonly HiwarMessage[] }) {
   return (
     <div data-testid="fixture" className="mx-auto flex w-full max-w-[720px] flex-col gap-6">
-      {messages.map((message) => (
-        <Message key={message.id} message={message} />
-      ))}
+      {messages.map((message, index) => {
+        const latest = index === messages.length - 1;
+        return <Message key={message.id} message={message} onApprove={latest ? noop : undefined} onReject={latest ? noop : undefined} />;
+      })}
     </div>
   );
 }
@@ -56,6 +64,7 @@ export const ArNestedList: Story = { args: { scenario: 'ar-nested-list' } };
 export const ArTool: Story = { args: { scenario: 'ar-tool' } };
 export const EnToolError: Story = { args: { scenario: 'en-tool-error' } };
 export const ArApproval: Story = { args: { scenario: 'ar-approval' } };
+export const EnApproval: Story = { args: { scenario: 'en-approval' } };
 export const ArCitations: Story = { args: { scenario: 'ar-citations' } };
 export const ArError: Story = { args: { scenario: 'ar-error' } };
 export const ArUnclosedFence: Story = { args: { scenario: 'ar-unclosed-fence' } };

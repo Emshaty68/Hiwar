@@ -47,6 +47,8 @@ export interface HiwarStrings {
   approved: string;
   rejected: string;
   rejectReason: string;
+  /** Before the person's reason on a card they rejected: "Reason: wrong city". */
+  reasonLabel: string;
   nothingSentUntilApproved: string;
   // Code blocks (fed to Streamdown's `translations` in T1.4)
   copyCode: string;
@@ -110,6 +112,7 @@ const messages: Record<Locale, Messages> = {
       approved: 'تمت الموافقة',
       rejected: 'مرفوض',
       rejectReason: 'سبب الرفض (اختياري)',
+      reasonLabel: 'السبب:',
       nothingSentUntilApproved: 'لن يُرسل شيء قبل موافقتك.',
       copyCode: 'نسخ الكود',
       openExternalLink: 'فتح رابط خارجي؟',
@@ -163,6 +166,7 @@ const messages: Record<Locale, Messages> = {
       approved: 'Approved',
       rejected: 'Rejected',
       rejectReason: 'Reason for rejecting (optional)',
+      reasonLabel: 'Reason:',
       nothingSentUntilApproved: 'Nothing is sent until you approve.',
       copyCode: 'Copy code',
       openExternalLink: 'Open external link?',

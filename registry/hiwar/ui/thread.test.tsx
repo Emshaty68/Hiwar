@@ -212,3 +212,167 @@ describe('Thread · Retry on a failed tool call (T3.1)', () => {
     expect(screen.getByRole('region', { name: 'Conversation' })).toHaveFocus();
   });
 });
+
+describe('Thread · approvals (T3.2)', () => {
+  type Answer = (approvalId: string) => void;
+  type Decline = (approvalId: string, reason?: string) => void;
+
+  /** A reply that stopped to ask: a few words, and a call that waits for a yes. */
+  const asking = (id: string, status: HiwarStatus = 'complete'): HiwarMessage => ({
+    id,
+    role: 'assistant',
+    status,
+    parts: [
+      { type: 'text', text: 'I drafted one message.' },
+      {
+        type: 'tool',
+        id: `call-${id}`,
+        name: 'send_outreach',
+        state: 'awaiting-approval',
+        input: { to: ['sara'] },
+        approval: { id: `ap-${id}`, requestReason: 'Scout wants to send this message.' },
+      },
+    ],
+  });
+  const waiting = [question('u1', 'q1'), asking('a1'), question('u2', 'q2'), asking('a2')];
+
+  function renderAsking(messages: HiwarMessage[], onApprove?: Answer, onReject?: Decline) {
+    const ui = (next: HiwarMessage[], approve = onApprove, reject = onReject) => (
+      <HiwarProvider locale="en">
+        <Thread messages={next} onApprove={approve} onReject={reject} />
+      </HiwarProvider>
+    );
+    const view = render(ui(messages));
+    return { ...view, update: (next: HiwarMessage[], approve = onApprove, reject = onReject) => view.rerender(ui(next, approve, reject)) };
+  }
+  /** For each request, in order: whether it has Approve. */
+  const approveOn = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLElement>('[data-hiwar="approval"]')].map(
+      (card) => within(card).queryByRole('button', { name: 'Approve' }) !== null,
+    );
+
+  it('is on the request in the latest reply alone: an earlier one shows what was asked, with nothing to press', () => {
+    const { container } = renderAsking(waiting, vi.fn(), vi.fn());
+    expect(approveOn(container)).toEqual([false, true]);
+    expect(within(container.querySelectorAll<HTMLElement>('[data-hiwar="approval"]')[0]!).getByText('Scout wants to send this message.')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['stopped', 'stopped'],
+    ['failed', 'error'],
+  ] as const)('is on the request of a latest reply that %s: its question is still open', (_case, status) => {
+    const { container } = renderAsking([question('u1', 'q1'), asking('a1', status)], vi.fn(), vi.fn());
+    expect(approveOn(container)).toEqual([true]);
+  });
+
+  it.each([
+    ['while the latest reply streams', [question('u1', 'q1'), asking('a1', 'streaming')], vi.fn(), vi.fn()],
+    ['when the last message is a question', [question('u1', 'q1'), asking('a1'), question('u2', 'q2')], vi.fn(), vi.fn()],
+    ['without handlers', [question('u1', 'q1'), asking('a1')], undefined, undefined],
+    ['with only onApprove', [question('u1', 'q1'), asking('a1')], vi.fn(), undefined],
+    ['with only onReject', [question('u1', 'q1'), asking('a1')], undefined, vi.fn()],
+  ] as const)('is on no request %s', (_case, messages, onApprove, onReject) => {
+    const { container } = renderAsking([...messages], onApprove, onReject);
+    expect(approveOn(container).some(Boolean)).toBe(false);
+  });
+
+  it('leaves a request once the next question is asked, and comes back when the request is the latest again', () => {
+    const asked = [question('u1', 'q1'), asking('a1')];
+    const { container, update } = renderAsking(asked, vi.fn(), vi.fn());
+    expect(approveOn(container)).toEqual([true]);
+
+    update([...asked, question('u2', 'q2'), answer('u2-reply', 'streaming')]);
+    expect(approveOn(container)).toEqual([false]);
+    update(asked);
+    expect(approveOn(container)).toEqual([true]);
+  });
+
+  it('gives the approval id to onApprove, and nothing to onReject', async () => {
+    const onApprove = vi.fn();
+    const onReject = vi.fn();
+    renderAsking([question('u1', 'q1'), asking('a1')], onApprove, onReject);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(onApprove).toHaveBeenCalledExactlyOnceWith('ap-a1');
+    expect(onReject).not.toHaveBeenCalled();
+  });
+
+  it('gives onReject the reason that was typed', async () => {
+    const onReject = vi.fn();
+    renderAsking([question('u1', 'q1'), asking('a1')], vi.fn(), onReject);
+    await userEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Reason for rejecting (optional)' }), 'Wrong city{Enter}');
+    expect(onReject).toHaveBeenCalledExactlyOnceWith('ap-a1', 'Wrong city');
+  });
+
+  it('calls the handlers it was given last (adapters give new ones with every update)', async () => {
+    const [firstApprove, firstReject, latestApprove, latestReject] = [vi.fn(), vi.fn(), vi.fn(), vi.fn()];
+    const asked = [question('u1', 'q1'), asking('a1')];
+    const { update } = renderAsking(asked, firstApprove, firstReject);
+    update(asked, latestApprove, latestReject);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(latestApprove).toHaveBeenCalledExactlyOnceWith('ap-a1');
+    expect(firstApprove).not.toHaveBeenCalled();
+  });
+
+  it('calls the onReject it was given last, too', async () => {
+    const [firstReject, latestReject] = [vi.fn(), vi.fn()];
+    const asked = [question('u1', 'q1'), asking('a1')];
+    const { update } = renderAsking(asked, vi.fn(), firstReject);
+    update(asked, vi.fn(), latestReject);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    await userEvent.keyboard('{Enter}');
+    expect(latestReject).toHaveBeenCalledExactlyOnceWith('ap-a1', undefined);
+    expect(firstReject).not.toHaveBeenCalled();
+  });
+});
+
+describe('Thread · what a finished reply announces (T3.2)', () => {
+  const tool = (state: 'done' | 'running' | 'awaiting-approval'): HiwarMessage['parts'][number] => ({
+    type: 'tool',
+    id: 'call-1',
+    name: 'send_outreach',
+    state,
+    input: {},
+  });
+  const reply = (status: HiwarStatus, parts: HiwarMessage['parts']): HiwarMessage => ({ id: 'a1', role: 'assistant', status, parts });
+  const asked = question('u1', 'q');
+
+  it('says the first sentence of the last text, since a reply goes on after a tool call', () => {
+    const { update } = renderThread('en', [asked, reply('streaming', [{ type: 'text', text: 'First I will look.' }])]);
+    update([
+      asked,
+      reply('complete', [
+        { type: 'text', text: 'First I will look. Then more.' },
+        tool('done'),
+        { type: 'text', text: 'Found two lessons. See below.' },
+      ]),
+    ]);
+    expect(announced()).toBe('Reply finished: Found two lessons.');
+  });
+
+  it('skips a last text that is blank or only code, and a reply with no text at all says "Reply finished" alone', () => {
+    const { update } = renderThread('en', [asked, reply('streaming', [])]);
+    update([asked, reply('complete', [{ type: 'text', text: 'Found two lessons.' }, tool('done'), { type: 'text', text: '  \n ' }])]);
+    expect(announced()).toBe('Reply finished: Found two lessons.');
+
+    update([asked, reply('streaming', [])]);
+    update([asked, reply('complete', [tool('done')])]);
+    expect(announced()).toBe('Reply finished');
+  });
+
+  it('says what an approval added: the same reply goes on after the answer, and its closing words are announced', () => {
+    const intro = { type: 'text', text: 'I drafted one message.' } as const;
+    const { update } = renderThread('en', [asked, reply('streaming', [intro])]);
+    update([asked, reply('complete', [intro, tool('awaiting-approval')])]);
+    expect(announced()).toBe('Reply finished: I drafted one message.');
+
+    // The answer starts the same reply again: the region is emptied, and then says how it ended.
+    update([asked, reply('streaming', [intro, tool('running')])]);
+    expect(announced()).toBe('');
+    update([asked, reply('complete', [intro, tool('done'), { type: 'text', text: 'Sent. Sara has it now.' }])]);
+    expect(announced()).toBe('Reply finished: Sent.');
+  });
+});

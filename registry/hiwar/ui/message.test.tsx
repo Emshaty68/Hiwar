@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fixtures } from '@/fixtures';
 import { createStrings } from '../core/strings';
-import type { Dir, HiwarMessage, HiwarStatus, HiwarToolPart, Locale, ToolState } from '../core/types';
+import type { Approval, Dir, HiwarMessage, HiwarStatus, HiwarToolPart, Locale, ToolState } from '../core/types';
 import { HiwarProvider } from './hiwar-provider';
 import { Message } from './message';
 
@@ -220,10 +220,12 @@ describe('Message · tool calls (T3.1)', () => {
   });
 
   it.each(['awaiting-approval', 'denied'] as const)(
-    'draws no card for a call that is %s (the ApprovalCard is T3.2’s), and still shows the text',
+    'draws no call card for a call that is %s: its ApprovalCard stands for it (T3.2), and the text still shows',
     (state) => {
+      // Without an approval there is nothing to show for it, and nothing breaks.
       const { container } = renderIn('ar', <Message message={withTool(tool(state))} />);
       expect(cardIn(container)).toBeNull();
+      expect(container.querySelector('[data-hiwar="approval"]')).toBeNull();
       expect(screen.getByText('سأبحث في دروس الدورة.')).toBeInTheDocument();
       expect(screen.getByText('وجدت درسين.')).toBeInTheDocument();
     },
@@ -258,6 +260,163 @@ describe('Message · tool calls (T3.1)', () => {
     ] as const)('is not on the card %s', (_case, status, onRetry) => {
       const { container } = renderIn('en', <Message message={withTool(failed, status)} onRetry={onRetry} />);
       expect(retryOnCard(container)).toBeNull();
+    });
+  });
+});
+
+describe('Message · approvals (T3.2)', () => {
+  const decidedAt = '2026-12-12T14:14:00.000Z';
+  const asked: Approval = { id: 'ap-1', requestReason: 'Scout wants to send this message to 3 candidates.' };
+  const approved: Approval = { ...asked, decision: 'approved', decidedAt };
+  const rejected: Approval = { ...asked, decision: 'rejected', reason: 'Wrong city.' };
+
+  const call = (state: ToolState, approval?: Approval): HiwarToolPart => ({
+    type: 'tool',
+    id: 'call-1',
+    name: 'send_outreach',
+    state,
+    input: { to: ['sara', 'noura'] },
+    ...(approval && { approval }),
+  });
+  /** The en-approval reply as the adapter gives it: a few words, the call, and what follows it. */
+  const withCall = (part: HiwarToolPart, status: HiwarStatus = 'complete'): HiwarMessage => ({
+    id: 'a1',
+    role: 'assistant',
+    status,
+    parts: [{ type: 'text', text: 'I drafted one message.' }, part, { type: 'text', text: 'Sending it now.' }],
+  });
+  /** Every card of the reply, in order, as `kind:state`. */
+  const cards = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLElement>('[data-hiwar="approval"], [data-hiwar="tool-call"]')].map(
+      (card) => `${card.getAttribute('data-hiwar')}:${card.getAttribute('data-state')}`,
+    );
+  const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+
+  it.each([
+    ['waits for a yes', call('awaiting-approval', asked), ['approval:pending']],
+    ['was approved and is running', call('running', approved), ['approval:approved', 'tool-call:running']],
+    ['was approved and finished', call('done', approved), ['approval:approved', 'tool-call:done']],
+    ['was approved and failed', call('error', approved), ['approval:approved', 'tool-call:error']],
+    ['was rejected', call('denied', rejected), ['approval:rejected']],
+    ['runs without anyone asked (the server decided)', call('running'), ['tool-call:running']],
+    ['finished without anyone asked', call('done'), ['tool-call:done']],
+  ])('a call that %s shows: %j', (_case, part, expected) => {
+    const { container } = renderIn('en', <Message message={withCall(part)} />);
+    expect(cards(container)).toEqual(expected);
+  });
+
+  it('puts the request before the call, and both among the text in the order it came', () => {
+    const { container } = renderIn('en', <Message message={withCall(call('done', approved))} />);
+    const [request, run] = [...container.querySelectorAll('[data-hiwar="approval"], [data-hiwar="tool-call"]')] as [HTMLElement, HTMLElement];
+    expect(request).toHaveAttribute('data-hiwar', 'approval');
+    expect(screen.getByText('I drafted one message.').compareDocumentPosition(request)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(request.compareDocumentPosition(run)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(run.compareDocumentPosition(screen.getByText('Sending it now.'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('follows a request through its answer, in the same card: waiting, approved and running, then done', () => {
+    const wrap = (message: HiwarMessage) => (
+      <HiwarProvider locale="en">
+        <Message message={message} onApprove={vi.fn()} onReject={vi.fn()} />
+      </HiwarProvider>
+    );
+    const { container, rerender } = render(wrap(withCall(call('awaiting-approval', asked))));
+    const card = container.querySelector('[data-hiwar="approval"]')!;
+    expect(cards(container)).toEqual(['approval:pending']);
+
+    rerender(wrap(withCall(call('running', approved), 'streaming')));
+    expect(cards(container)).toEqual(['approval:approved', 'tool-call:running']);
+    rerender(wrap(withCall(call('done', approved))));
+    expect(cards(container)).toEqual(['approval:approved', 'tool-call:done']);
+    // The same element all along: nothing was drawn again from scratch.
+    expect(container.querySelector('[data-hiwar="approval"]')).toBe(card);
+  });
+
+  describe('answering', () => {
+    it('gives the approval id to onApprove, and the id with the reason to onReject', async () => {
+      const onApprove = vi.fn();
+      const onReject = vi.fn();
+      renderIn('en', <Message message={withCall(call('awaiting-approval', asked))} onApprove={onApprove} onReject={onReject} />);
+      await press('Approve');
+      expect(onApprove).toHaveBeenCalledExactlyOnceWith('ap-1');
+      expect(onReject).not.toHaveBeenCalled();
+    });
+
+    it('sends a rejection with its reason', async () => {
+      const onApprove = vi.fn();
+      const onReject = vi.fn();
+      renderIn('en', <Message message={withCall(call('awaiting-approval', asked))} onApprove={onApprove} onReject={onReject} />);
+      await press('Reject');
+      await userEvent.type(screen.getByRole('textbox', { name: 'Reason for rejecting (optional)' }), 'Wrong city.{Enter}');
+      expect(onReject).toHaveBeenCalledExactlyOnceWith('ap-1', 'Wrong city.');
+      expect(onApprove).not.toHaveBeenCalled();
+    });
+
+    it.each(['complete', 'stopped', 'error'] as const)('shows the buttons once the reply has ended, %s as well', (status) => {
+      renderIn('en', <Message message={withCall(call('awaiting-approval', asked), status)} onApprove={vi.fn()} onReject={vi.fn()} />);
+      expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument();
+    });
+
+    it.each([
+      ['while the reply streams', 'streaming', vi.fn(), vi.fn()],
+      ['without handlers', 'complete', undefined, undefined],
+      ['with only onApprove', 'complete', vi.fn(), undefined],
+      ['with only onReject', 'complete', undefined, vi.fn()],
+    ] as const)('shows the request and nothing to press %s', (_case, status, onApprove, onReject) => {
+      const { container } = renderIn(
+        'en',
+        <Message message={withCall(call('awaiting-approval', asked), status)} onApprove={onApprove} onReject={onReject} />,
+      );
+      expect(cards(container)).toEqual(['approval:pending']);
+      expect(screen.getByText(asked.requestReason!)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull();
+    });
+
+    // One handler changes and the other stays the same function, so each comparison in the memo is
+    // tested alone: with the other handler changing too, the other comparison would draw it again.
+    it.each(['onApprove', 'onReject'] as const)(
+      'calls the %s it is given now: a message that has not changed is not drawn again, a handler that has is',
+      async (changing) => {
+        const message = withCall(call('awaiting-approval', asked));
+        const first = vi.fn();
+        const latest = vi.fn();
+        const unchanged = vi.fn();
+        const wrap = (handler: typeof first) => (
+          <HiwarProvider locale="en">
+            <Message
+              message={message}
+              onApprove={changing === 'onApprove' ? handler : unchanged}
+              onReject={changing === 'onReject' ? handler : unchanged}
+            />
+          </HiwarProvider>
+        );
+        const { rerender } = render(wrap(first));
+        rerender(wrap(latest));
+        if (changing === 'onApprove') {
+          await press('Approve');
+          expect(latest).toHaveBeenCalledExactlyOnceWith('ap-1');
+        } else {
+          await press('Reject');
+          await userEvent.type(screen.getByRole('textbox', { name: 'Reason for rejecting (optional)' }), 'Wrong city.{Enter}');
+          expect(latest).toHaveBeenCalledExactlyOnceWith('ap-1', 'Wrong city.');
+        }
+        expect(first).not.toHaveBeenCalled();
+        expect(unchanged).not.toHaveBeenCalled();
+      },
+    );
+
+    it('moves focus to the result in the same card once the answer arrives', async () => {
+      const wrap = (message: HiwarMessage) => (
+        <HiwarProvider locale="en">
+          <Message message={message} onApprove={vi.fn()} onReject={vi.fn()} />
+        </HiwarProvider>
+      );
+      const { container, rerender } = render(wrap(withCall(call('awaiting-approval', asked))));
+      await press('Approve');
+      rerender(wrap(withCall(call('running', approved), 'streaming')));
+      expect(container.querySelector('[data-hiwar="approval-result"]')).toHaveFocus();
     });
   });
 });
