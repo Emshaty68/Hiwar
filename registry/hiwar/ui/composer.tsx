@@ -1,21 +1,13 @@
 'use client';
 
 import { ArrowUpIcon } from 'lucide-react';
-import {
-  type KeyboardEvent,
-  type RefObject,
-  type SVGProps,
-  useCallback,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type KeyboardEvent, type SVGProps, useCallback, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { detectDirection } from '../core/direction';
 import type { HiwarChat } from '../core/types';
 import { useHiwar } from './hiwar-provider';
+import { useAutoGrow } from './use-auto-grow';
 
 /**
  * The message box (T1.6). It grows with its text up to eight lines, takes the direction of what
@@ -166,23 +158,6 @@ export function Composer({ status, onSend, onStop, defaultValue = '', placeholde
       </div>
     </form>
   );
-}
-
-/**
- * Grows the box with its text, up to its max height (then it scrolls). CSS `field-sizing: content`
- * does this where it is supported; elsewhere the box is measured after each change.
- */
-function useAutoGrow(ref: RefObject<HTMLTextAreaElement | null>, value: string) {
-  useLayoutEffect(() => {
-    const textarea = ref.current;
-    if (!textarea || supportsFieldSizing()) return;
-    textarea.style.height = 'auto';
-    if (textarea.scrollHeight > 0) textarea.style.height = `${textarea.scrollHeight}px`;
-  }, [ref, value]);
-}
-
-function supportsFieldSizing(): boolean {
-  return typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('field-sizing', 'content');
 }
 
 /**

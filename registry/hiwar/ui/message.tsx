@@ -3,16 +3,17 @@
 import { LoaderCircleIcon, SparkleIcon, TriangleAlertIcon } from 'lucide-react';
 import { Fragment, memo } from 'react';
 import { cn } from '@/lib/utils';
-import { detectDirection } from '../core/direction';
 import type { HiwarMessage, HiwarPart, HiwarSourcePart } from '../core/types';
 import { ApprovalCard } from './approval-card';
 import { useHiwar } from './hiwar-provider';
 import { Markdown } from './markdown';
 import { MessageActions } from './message-actions';
 import { ToolCallCard } from './tool-call-card';
+import { UserMessage } from './user-message';
 
 /**
- * One message (T1.5). The user's message is a bubble on the end side; an assistant reply is a
+ * One message (T1.5). The user's message is a bubble on the end side, editable with `onEdit` (T4.1,
+ * UserMessage); an assistant reply is a
  * document under the assistant's name, with a status line while it waits for its first words
  * and when it was stopped or failed (DESIGN.md principles 1 and 4).
  *
@@ -36,6 +37,11 @@ export interface MessageProps {
    */
   onApprove?: (approvalId: string) => void;
   onReject?: (approvalId: string, reason?: string) => void;
+  /**
+   * Edit this message (T4.1): sends new text in its place. A user message shows an Edit button when
+   * this is given and has text; assistant replies ignore it (UserMessage).
+   */
+  onEdit?: (messageId: string, text: string) => void;
   className?: string;
 }
 
@@ -46,10 +52,11 @@ export const Message = memo(function Message({
   onRetry,
   onApprove,
   onReject,
+  onEdit,
   className,
 }: MessageProps) {
   return message.role === 'user' ? (
-    <UserMessage message={message} className={className} />
+    <UserMessage message={message} onEdit={onEdit} className={className} />
   ) : (
     <AssistantMessage
       message={message}
@@ -62,28 +69,6 @@ export const Message = memo(function Message({
     />
   );
 }, sameProps);
-
-function UserMessage({ message, className }: { message: HiwarMessage; className?: string }) {
-  const { dir, strings } = useHiwar();
-  const texts = textsOf(message.parts);
-
-  return (
-    <div data-hiwar="message" data-role="user" data-status={message.status} className={cn('flex justify-end', className)}>
-      {texts.length > 0 && (
-        // The smaller corner (the "tail") is the bottom one on the end side, where the bubble sits.
-        <div className="max-w-[80%] rounded-2xl rounded-ee-sm bg-accent px-4 py-3 text-[15px] leading-6 text-foreground">
-          <span className="sr-only">{strings.you}: </span>
-          {texts.map((text, index) => (
-            // Each paragraph takes the direction of its own text (majority of letters), not the page's.
-            <p key={index} dir={detectDirection(text, dir)} className="whitespace-pre-wrap wrap-anywhere">
-              {text}
-            </p>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
 
 function AssistantMessage({
   message,
@@ -198,6 +183,7 @@ function sameProps(prev: MessageProps, next: MessageProps): boolean {
     prev.onRetry === next.onRetry &&
     prev.onApprove === next.onApprove &&
     prev.onReject === next.onReject &&
+    prev.onEdit === next.onEdit &&
     (prev.trustedLinkHosts ?? []).join('\n') === (next.trustedLinkHosts ?? []).join('\n') &&
     sameMessage(prev.message, next.message)
   );

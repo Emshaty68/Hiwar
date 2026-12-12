@@ -376,3 +376,64 @@ describe('Thread · what a finished reply announces (T3.2)', () => {
     expect(announced()).toBe('Reply finished: Sent.');
   });
 });
+
+describe('Thread · Edit (T4.1)', () => {
+  const thread = (messages: HiwarMessage[], onEdit?: (id: string, text: string) => void) => (
+    <HiwarProvider locale="en">
+      <Thread messages={messages} onEdit={onEdit} />
+    </HiwarProvider>
+  );
+  const edits = () => screen.queryAllByRole('button', { name: 'Edit' });
+  const conversation = [question('u1', 'First?'), answer('a1', 'complete', 'First answer.'), question('u2', 'Second?'), answer('a2', 'complete', 'Second answer.')];
+
+  it('gives every user message an Edit button once onEdit is given, and nothing to the replies', () => {
+    const { rerender } = render(thread(conversation));
+    expect(edits()).toHaveLength(0);
+
+    rerender(thread(conversation, vi.fn()));
+    expect(edits()).toHaveLength(2);
+    for (const button of edits()) expect(button.closest('[data-role]')).toHaveAttribute('data-role', 'user');
+  });
+
+  it.each([
+    ['a reply streams', [...conversation.slice(0, 3), answer('a2', 'streaming', 'Second')]],
+    ['a reply waits for its first words', [...conversation.slice(0, 3), answer('a2', 'streaming')]],
+  ])('has no Edit while %s, and has it back when the reply ends', (_, streaming) => {
+    const onEdit = vi.fn();
+    const { rerender } = render(thread(streaming, onEdit));
+    expect(edits()).toHaveLength(0);
+
+    rerender(thread(conversation, onEdit));
+    expect(edits()).toHaveLength(2);
+  });
+
+  it('keeps Edit after a reply that was stopped or failed', () => {
+    render(thread([question('u1', 'First?'), answer('a1', 'stopped', 'Part of it'), question('u2', 'Second?'), answer('a2', 'error')], vi.fn()));
+    expect(edits()).toHaveLength(2);
+  });
+
+  it('closes an open box when a reply starts', async () => {
+    const events = userEvent.setup();
+    const onEdit = vi.fn();
+    const { rerender } = render(thread(conversation, onEdit));
+    await events.click(edits()[0]!);
+    expect(screen.getByRole('textbox')).toBeInTheDocument();
+
+    rerender(thread([...conversation, question('u3', 'Third?'), answer('a3', 'streaming')], onEdit));
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('sends the edit to the latest onEdit given, with the message id, and keeps focus in the conversation', async () => {
+    const events = userEvent.setup();
+    const first = vi.fn();
+    const latest = vi.fn();
+    const { rerender } = render(thread(conversation, first));
+    rerender(thread(conversation, latest));
+
+    await events.click(edits()[0]!);
+    await events.type(screen.getByRole('textbox'), ' Please.{Enter}');
+    expect(latest).toHaveBeenCalledExactlyOnceWith('u1', 'First? Please.');
+    expect(first).not.toHaveBeenCalled();
+    expect(screen.getByRole('region', { name: 'Conversation' })).toHaveFocus();
+  });
+});
