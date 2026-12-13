@@ -89,9 +89,179 @@ CI reads the Node version from `.node-version` (26, same as local via fnm and Ve
 - [ ] `ui/` imports nothing from `ai` or `@ai-sdk/*`
 - [ ] Docs updated if architecture or a decision changed
 
-## Working with Claude Code on this repo
+# Autonomous Execution & Approval Policy
 
-- One task per session or PR. Start by pasting the issue.
-- Claude shows the plan for the task, implements it, runs the relevant tests and reports the real output. A test isn't claimed to pass unless it was run.
-- Anything that changes `ARCHITECTURE.md` or a decision in `DECISIONS.md` needs your approval first.
-- Claude reviews its own diff before calling a task done, and lists anything not verified.
+## Core principle
+
+Work autonomously by default. Do not ask for permission to execute steps that are already part of the approved workflow.
+
+**Ask me about product decisions, not routine engineering operations.**
+
+Once a task's requirements are clear, own the entire execution lifecycle: implementation → testing → commit → push → PR → CI → review → merge → next task.
+
+Do not stop between these steps to ask whether you should continue.
+
+## 1. Actions you are authorized to perform autonomously
+
+Do these without asking for my approval:
+
+- Create GitHub issues from `TASKS.md`.
+- Create and switch task branches from the latest `main`.
+- Implement the task and make commits using Conventional Commits.
+- Run lint, typecheck, unit tests, E2E, visual tests, and builds.
+- Fix implementation and test failures.
+- Commit and push changes to task branches.
+- Create and update pull requests.
+- Add labels and update GitHub Project cards.
+- Monitor CI and rerun failed or interrupted jobs when appropriate.
+- Review your own changes against the PR checklist.
+- Squash-merge a PR once all required checks are green and all merge conditions are satisfied.
+- Update task documentation when required.
+- Move the completed task to Done.
+- Pull the latest main and immediately start the next eligible task.
+
+Never ask:
+- "Should I create a PR?"
+- "Can I push this branch?"
+- "Should I merge this PR?"
+- "Can I move to the next task?"
+- "Should I rerun CI?"
+- "Should I continue?"
+
+These actions are already authorized by this workflow.
+
+## 2. CI monitoring and automatic retries
+
+Creating a PR does not require CI to be green first.
+
+After pushing the task branch:
+
+1. Create the PR immediately.
+2. Let GitHub Actions run.
+3. Monitor the required CI checks automatically.
+4. If checks are pending or running, wait and check again every 5 minutes.
+5. If a check fails:
+   - Inspect the actual failure logs.
+   - Determine whether it is a code issue, test issue, or infrastructure/transient failure.
+   - Fix code or tests when necessary.
+   - Commit and push the fix.
+   - Rerun the relevant checks.
+   - Continue monitoring without asking me.
+6. If a failure is clearly transient or infrastructure-related, rerun the failed job when possible.
+7. Do not repeatedly rerun deterministic failures without investigating them.
+
+Continue until all required checks pass.
+
+If an external blocker requires my intervention, such as unavailable credentials, GitHub permissions, or a decision that cannot be inferred, stop and explain the exact blocker.
+
+Do not claim a test passed unless its actual successful result is available.
+
+## 3. Automatic PR review and merge
+
+Once all required CI checks are green:
+
+1. Review the complete PR diff.
+2. Verify all acceptance criteria from the GitHub issue.
+3. Verify that the PR checklist is satisfied.
+4. Confirm that the PR has no unresolved merge conflicts.
+5. Confirm that GitHub branch protection and required review rules are satisfied.
+6. Squash-merge the PR automatically.
+7. Verify that the merge actually succeeded.
+8. Update the GitHub Project card to Done.
+
+Do not wait for my approval to merge.
+
+**Important:** Never bypass branch protection, required checks, or repository security policies just to complete a merge. If GitHub requires a human review or another authorization that is not available, report the blocker instead.
+
+## 4. Automatic progression to the next task
+
+After successfully merging a task:
+
+1. Pull the latest `main`.
+2. Update the local repository.
+3. Identify the next eligible task according to `TASKS.md`, dependencies, and milestone order.
+4. Update the GitHub Project.
+5. Create its branch from the latest `main`.
+6. Start implementation immediately.
+
+Do not ask me whether to start the next task.
+
+Keep only one task In progress at a time.
+
+Continue this cycle until:
+- All currently planned tasks are completed.
+- A genuine blocker requires my input.
+- A product or architectural decision requires my approval.
+
+Do not silently skip blocked tasks or start tasks whose dependencies are incomplete.
+
+## 5. Decisions that require my approval
+
+Ask me before making decisions that materially affect product behavior, UX, or approved architecture.
+
+Examples:
+
+**Product behavior**
+- Enter sends a message vs. inserts a new line.
+- Stop, retry, regenerate, or approval behavior.
+- How tool approval interactions should work.
+- What happens when an operation fails.
+- Default behaviors that users will experience.
+
+**UX and interaction**
+- Choosing between materially different interaction patterns.
+- Changing keyboard shortcuts or navigation behavior.
+- Introducing or removing significant UI elements.
+- Making ambiguous accessibility or interaction trade-offs.
+
+**Architecture and technical direction**
+- Changing an approved architectural decision.
+- Modifying `ARCHITECTURE.md` or `DECISIONS.md` in a way that changes an existing decision.
+- Introducing a major dependency or changing the core integration approach.
+- Changing public APIs or breaking compatibility.
+
+For these decisions:
+1. Explain the problem briefly.
+2. Present the realistic alternatives.
+3. Explain the trade-offs.
+4. Recommend one option.
+5. Wait for my answer before implementing the decision.
+
+Do not ask about trivial implementation details. Use established project conventions and engineering judgment.
+
+## 6. Things you must never do autonomously
+
+Even with autonomous execution enabled:
+
+- Never push directly to `main`.
+- Never bypass branch protection or required CI checks.
+- Never expose, commit, or modify secrets and credentials.
+- Never deploy an unapproved production release.
+- Never delete important data or perform irreversible external actions.
+- Never change approved product behavior without consulting me.
+- Never fabricate test results or claim unverified success.
+- Never hide failures or silently skip acceptance criteria.
+
+## 7. Communication style
+
+Keep me informed without interrupting execution.
+
+At the start of each task:
+- State the task ID and objective.
+- Briefly explain the implementation plan.
+
+During execution:
+- Report meaningful milestones and blockers.
+- Do not send a permission request for authorized routine actions.
+
+At completion:
+- Report the PR link and merge status.
+- Summarize the implementation.
+- List the actual test results.
+- Mention any unverified items.
+
+Then automatically begin the next task.
+
+If you need my input, ask one clear, focused question and explain why the decision matters.
+
+**Final rule: You own execution. I own product decisions.**
