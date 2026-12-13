@@ -18,12 +18,25 @@ export default defineConfig({
   snapshotPathTemplate: '{testDir}/__screenshots__/{platform}/{testFilePath}/{arg}{ext}',
   // CI never writes a missing baseline: Linux baselines come from the "Update visual baselines" workflow.
   updateSnapshots: isCI ? 'none' : 'default',
-  // Chromium only until T4.3 adds a mobile project (docs/WORKFLOW.md).
+  // Chromium only (docs/WORKFLOW.md); the `mobile` project is Chromium with a phone's viewport and touch.
   projects: [
     {
       name: 'app',
-      testIgnore: [/storybook[\\/]/, /visual[\\/]/],
+      testIgnore: [/storybook[\\/]/, /visual[\\/]/, /mobile[\\/]/],
       use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${APP_PORT}` },
+    },
+    {
+      // The demo on a phone (T4.3): 375 x 812, touch, so `(pointer: coarse)` is true and Enter adds a line.
+      name: 'mobile',
+      testMatch: /mobile[\\/].*\.spec\.ts/,
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 375, height: 812 },
+        deviceScaleFactor: 3,
+        isMobile: true,
+        hasTouch: true,
+        baseURL: `http://localhost:${APP_PORT}`,
+      },
     },
     {
       // Component-level checks (tokens, a11y) against the built Storybook.

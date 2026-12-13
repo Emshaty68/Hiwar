@@ -54,8 +54,10 @@ export function ChatDemo({ locale, scenarios }: { locale: Locale; scenarios: rea
 
   return (
     <HiwarProvider locale={locale}>
-      <div className="flex h-dvh flex-col">
-        <header className="flex shrink-0 items-center justify-between gap-4 border-b bg-card px-4 py-4 sm:px-6">
+      {/* h-dvh follows the visible height as a phone's keyboard and toolbars come and go; the side padding keeps the page out of a notch in landscape (both sides, so it reads the same in RTL). */}
+      <div className="flex h-dvh flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
+        {/* Below 360 px the scenario picker drops to a row of its own, so its title isn't cut short (T1.7). */}
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b bg-card px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-4 max-[359px]:flex-wrap max-[359px]:gap-y-3 sm:px-6">
           <div className="flex shrink-0 items-center gap-2">
             <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-primary">
               <SparkleIcon className="size-4" />
@@ -64,17 +66,17 @@ export function ChatDemo({ locale, scenarios }: { locale: Locale; scenarios: rea
             <p className="text-xs leading-4 text-muted-foreground max-sm:hidden">{text.subtitle}</p>
           </div>
 
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3 max-[359px]:contents">
             <label htmlFor={pickerId} className="text-[13px] leading-5 font-medium text-muted-foreground max-sm:sr-only">
               {text.scenario}
             </label>
-            <div className="relative min-w-0">
+            <div className="relative min-w-0 max-[359px]:order-last max-[359px]:w-full">
               <select
                 id={pickerId}
                 aria-describedby={hintId}
                 value={scenarioId}
                 onChange={(event) => setScenarioId(event.target.value)}
-                className="w-full max-w-60 appearance-none truncate rounded-full border border-input bg-card py-1 ps-3 pe-8 text-[13px] leading-5 font-medium outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="w-full max-w-60 appearance-none max-[359px]:max-w-none truncate rounded-full border border-input bg-card py-1 ps-3 pe-8 text-[13px] leading-5 font-medium outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 {scenarios.map((s) => (
                   <option key={s.id} value={s.id} lang={s.locale}>
@@ -134,7 +136,8 @@ function Conversation({ scenario, intro }: { scenario: Scenario; intro: ReactNod
         onEdit={chat.edit}
         className="flex-1"
       />
-      <div className="mx-auto w-full max-w-[calc(720px+3rem)] shrink-0 p-6">
+      {/* The box stays at the bottom of the visible page; its padding clears a home indicator. */}
+      <div className="mx-auto w-full max-w-[calc(720px+3rem)] shrink-0 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-6 sm:pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <Composer status={chat.status} onSend={chat.send} onStop={chat.stop} defaultValue={scenario.prompt} attachments />
       </div>
     </main>
