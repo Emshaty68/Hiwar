@@ -10,6 +10,9 @@ next-env.d.ts
 # typescript
 *.tsbuildinfo
 
+# registry JSON written by `shadcn build` (the demo serves it; docs/ARCHITECTURE.md §8)
+public/r/
+
 # storybook
 storybook-static/
 

@@ -1,0 +1,480 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "hiwar",
+  "homepage": "https://github.com/Mohamedkhaled68/Hiwar",
+  "items": [
+    {
+      "name": "core",
+      "title": "Hiwar core",
+      "description": "Types, strings (ar / en), text direction, number and file-size formatting and the other plain-TypeScript helpers every Hiwar component uses. No React.",
+      "type": "registry:lib",
+      "files": [
+        {
+          "path": "registry/hiwar/core/types.ts",
+          "type": "registry:file",
+          "target": "components/hiwar/core/types.ts"
+        },
+        {
+          "path": "registry/hiwar/core/direction.ts",
+          "type": "registry:file",
+          "target": "components/hiwar/core/direction.ts"
+        },
+        {
+          "path": "registry/hiwar/core/format.ts",
+          "type": "registry:file",
+          "target": "components/hiwar/core/format.ts"
+        },
+        {
+          "path": "registry/hiwar/core/strings.ts",
+          "type": "registry:file",
+          "target": "components/hiwar/core/strings.ts"
+        },
+        {
+          "path": "registry/hiwar/core/safe-href.ts",
+          "type": "registry:file",
+          "target": "components/hiwar/core/safe-href.ts"
+        },
+        {
+          "path": "registry/hiwar/core/tool-value.ts",
+          "type": "registry:file",
+          "target": "components/hiwar/core/tool-value.ts"
+        },
+        {
+          "path": "registry/hiwar/core/copy-text.ts",
+          "type": "registry:file",
+          "target": "components/hiwar/core/copy-text.ts"
+        },
+        {
+          "path": "registry/hiwar/core/first-sentence.ts",
+          "type": "registry:file",
+          "target": "components/hiwar/core/first-sentence.ts"
+        },
+        {
+          "path": "registry/hiwar/core/approval.ts",
+          "type": "registry:file",
+          "target": "components/hiwar/core/approval.ts"
+        },
+        {
+          "path": "registry/hiwar/core/attachments.ts",
+          "type": "registry:file",
+          "target": "components/hiwar/core/attachments.ts"
+        }
+      ]
+    },
+    {
+      "name": "theme",
+      "title": "Hiwar theme",
+      "description": "Hiwar's colours on shadcn's variable names, plus the new tokens (code, warning, success, destructive-soft), light and dark.",
+      "type": "registry:style",
+      "cssVars": {
+        "theme": {
+          "color-destructive-soft": "var(--destructive-soft)",
+          "color-warning": "var(--warning)",
+          "color-warning-soft": "var(--warning-soft)",
+          "color-success": "var(--success)",
+          "color-success-soft": "var(--success-soft)",
+          "color-code": "var(--code)",
+          "color-code-foreground": "var(--code-foreground)"
+        },
+        "light": {
+          "radius": "0.625rem",
+          "background": "#f7f5f1",
+          "foreground": "#1b1a17",
+          "card": "#ffffff",
+          "card-foreground": "#1b1a17",
+          "popover": "#ffffff",
+          "popover-foreground": "#1b1a17",
+          "primary": "#0e6b63",
+          "primary-foreground": "#ffffff",
+          "secondary": "#f0ede7",
+          "secondary-foreground": "#1b1a17",
+          "muted": "#f0ede7",
+          "muted-foreground": "#5e584f",
+          "accent": "#e2f0ee",
+          "accent-foreground": "#0b5a53",
+          "destructive": "#b42318",
+          "destructive-soft": "#fcebe8",
+          "warning": "#9a5b07",
+          "warning-soft": "#fcf1df",
+          "success": "#1b7346",
+          "success-soft": "#e6f3eb",
+          "code": "#f4f2ed",
+          "code-foreground": "#2a2722",
+          "border": "#e4dfd6",
+          "input": "#8f887c",
+          "ring": "#0e6b63"
+        },
+        "dark": {
+          "background": "#131312",
+          "foreground": "#f2efea",
+          "card": "#1c1b19",
+          "card-foreground": "#f2efea",
+          "popover": "#1c1b19",
+          "popover-foreground": "#f2efea",
+          "primary": "#5bbdb2",
+          "primary-foreground": "#0a1f1c",
+          "secondary": "#262522",
+          "secondary-foreground": "#f2efea",
+          "muted": "#262522",
+          "muted-foreground": "#a9a397",
+          "accent": "#1a3330",
+          "accent-foreground": "#7fd0c6",
+          "destructive": "#f4877c",
+          "destructive-soft": "#3b1d1a",
+          "warning": "#f2ae57",
+          "warning-soft": "#37290f",
+          "success": "#6ccb95",
+          "success-soft": "#17301f",
+          "code": "#0e0e0d",
+          "code-foreground": "#e6e1d8",
+          "border": "#34322e",
+          "input": "#756e62",
+          "ring": "#5bbdb2"
+        }
+      },
+      "css": {
+        "@source \"../node_modules/streamdown/dist/*.js\"": {},
+        "@source \"../node_modules/@streamdown/code/dist/*.js\"": {},
+        "@layer base": {
+          ":lang(ar)": {
+            "line-height": "1.75"
+          }
+        }
+      }
+    },
+    {
+      "name": "provider",
+      "title": "HiwarProvider",
+      "description": "Locale, direction and strings for every Hiwar component.",
+      "type": "registry:component",
+      "dependencies": [
+        "radix-ui"
+      ],
+      "registryDependencies": [
+        "@hiwar/core"
+      ],
+      "files": [
+        {
+          "path": "registry/hiwar/ui/hiwar-provider.tsx",
+          "type": "registry:file",
+          "target": "components/hiwar/ui/hiwar-provider.tsx"
+        }
+      ]
+    },
+    {
+      "name": "dialog",
+      "title": "Dialog",
+      "description": "shadcn's Dialog with RTL placement and no animation for people who prefer reduced motion. Used by the external-link dialog.",
+      "type": "registry:component",
+      "dependencies": [
+        "radix-ui",
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "button"
+      ],
+      "files": [
+        {
+          "path": "registry/hiwar/ui/dialog.tsx",
+          "type": "registry:file",
+          "target": "components/hiwar/ui/dialog.tsx"
+        }
+      ]
+    },
+    {
+      "name": "citation",
+      "title": "Citations",
+      "description": "Citation markers, previews and the sources chip.",
+      "type": "registry:component",
+      "dependencies": [
+        "radix-ui",
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "@hiwar/core",
+        "@hiwar/provider"
+      ],
+      "files": [
+        {
+          "path": "registry/hiwar/ui/citation.tsx",
+          "type": "registry:file",
+          "target": "components/hiwar/ui/citation.tsx"
+        }
+      ]
+    },
+    {
+      "name": "markdown",
+      "title": "Markdown",
+      "description": "Streamdown wrapper: per-element direction, code blocks, safe links with a dialog, blocked images and links.",
+      "type": "registry:component",
+      "dependencies": [
+        "streamdown@2.8.1",
+        "@streamdown/code@2.0.1",
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "button",
+        "@hiwar/core",
+        "@hiwar/citation",
+        "@hiwar/dialog",
+        "@hiwar/theme"
+      ],
+      "files": [
+        {
+          "path": "registry/hiwar/ui/markdown.tsx",
+          "type": "registry:file",
+          "target": "components/hiwar/ui/markdown.tsx"
+        },
+        {
+          "path": "registry/hiwar/ui/hold-back.ts",
+          "type": "registry:file",
+          "target": "components/hiwar/ui/hold-back.ts"
+        },
+        {
+          "path": "registry/hiwar/ui/rehype-citations.ts",
+          "type": "registry:file",
+          "target": "components/hiwar/ui/rehype-citations.ts"
+        },
+        {
+          "path": "registry/hiwar/ui/rehype-blocked-links.ts",
+          "type": "registry:file",
+          "target": "components/hiwar/ui/rehype-blocked-links.ts"
+        },
+        {
+          "path": "registry/hiwar/ui/rehype-dir.ts",
+          "type": "registry:file",
+          "target": "components/hiwar/ui/rehype-dir.ts"
+        },
+        {
+          "path": "registry/hiwar/ui/code-highlighting.ts",
+          "type": "registry:file",
+          "target": "components/hiwar/ui/code-highlighting.ts"
+        }
+      ]
+    },
+    {
+      "name": "tool-call-card",
+      "title": "ToolCallCard",
+      "description": "A tool call as a collapsible card, with Retry on a failed one.",
+      "type": "registry:component",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "button",
+        "@hiwar/core",
+        "@hiwar/provider",
+        "@hiwar/theme"
+      ],
+      "files": [
+        {
+          "path": "registry/hiwar/ui/tool-call-card.tsx",
+          "type": "registry:file",
+          "target": "components/hiwar/ui/tool-call-card.tsx"
+        }
+      ]
+    },
+    {
+      "name": "approval-card",
+      "title": "ApprovalCard",
+      "description": "A request to approve or reject a tool call.",
+      "type": "registry:component",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "button",
+        "@hiwar/core",
+        "@hiwar/provider",
+        "@hiwar/theme"
+      ],
+      "files": [
+        {
+          "path": "registry/hiwar/ui/approval-card.tsx",
+          "type": "registry:file",
+          "target": "components/hiwar/ui/approval-card.tsx"
+        }
+      ]
+    },
+    {
+      "name": "message-actions",
+      "title": "MessageActions",
+      "description": "Copy, Retry and the sources chip under a reply.",
+      "type": "registry:component",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "button",
+        "@hiwar/core",
+        "@hiwar/provider",
+        "@hiwar/citation"
+      ],
+      "files": [
+        {
+          "path": "registry/hiwar/ui/message-actions.tsx",
+          "type": "registry:file",
+          "target": "components/hiwar/ui/message-actions.tsx"
+        }
+      ]
+    },
+    {
+      "name": "text-input",
+      "title": "Text input hooks",
+      "description": "useAutoGrow and useEnterToSend, shared by the Composer and the edit box.",
+      "type": "registry:hook",
+      "files": [
+        {
+          "path": "registry/hiwar/ui/use-auto-grow.ts",
+          "type": "registry:file",
+          "target": "components/hiwar/ui/use-auto-grow.ts"
+        },
+        {
+          "path": "registry/hiwar/ui/use-enter-to-send.ts",
+          "type": "registry:file",
+          "target": "components/hiwar/ui/use-enter-to-send.ts"
+        }
+      ]
+    },
+    {
+      "name": "user-message",
+      "title": "UserMessage",
+      "description": "A message you sent, with Edit and resend, and its files.",
+      "type": "registry:component",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "button",
+        "@hiwar/core",
+        "@hiwar/provider",
+        "@hiwar/text-input"
+      ],
+      "files": [
+        {
+          "path": "registry/hiwar/ui/user-message.tsx",
+          "type": "registry:file",
+          "target": "components/hiwar/ui/user-message.tsx"
+        }
+      ]
+    },
+    {
+      "name": "attachments",
+      "title": "Attachments",
+      "description": "The attachment hook (checks, previews) and the chips.",
+      "type": "registry:component",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "@hiwar/core",
+        "@hiwar/provider",
+        "@hiwar/theme"
+      ],
+      "files": [
+        {
+          "path": "registry/hiwar/ui/attachments.tsx",
+          "type": "registry:file",
+          "target": "components/hiwar/ui/attachments.tsx"
+        }
+      ]
+    },
+    {
+      "name": "message",
+      "title": "Message",
+      "description": "One message: your bubble or an assistant reply with its parts.",
+      "type": "registry:component",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "@hiwar/core",
+        "@hiwar/provider",
+        "@hiwar/markdown",
+        "@hiwar/message-actions",
+        "@hiwar/tool-call-card",
+        "@hiwar/approval-card",
+        "@hiwar/user-message"
+      ],
+      "files": [
+        {
+          "path": "registry/hiwar/ui/message.tsx",
+          "type": "registry:file",
+          "target": "components/hiwar/ui/message.tsx"
+        }
+      ]
+    },
+    {
+      "name": "thread",
+      "title": "Thread",
+      "description": "The conversation: scrolling that follows a stream, Jump to latest, the live region.",
+      "type": "registry:component",
+      "dependencies": [
+        "lucide-react",
+        "use-stick-to-bottom@1.1.6"
+      ],
+      "registryDependencies": [
+        "button",
+        "@hiwar/core",
+        "@hiwar/provider",
+        "@hiwar/message"
+      ],
+      "files": [
+        {
+          "path": "registry/hiwar/ui/thread.tsx",
+          "type": "registry:file",
+          "target": "components/hiwar/ui/thread.tsx"
+        }
+      ]
+    },
+    {
+      "name": "composer",
+      "title": "Composer",
+      "description": "The message box: grows with its text, takes the direction of what is typed, attaches files.",
+      "type": "registry:component",
+      "dependencies": [
+        "lucide-react"
+      ],
+      "registryDependencies": [
+        "button",
+        "@hiwar/core",
+        "@hiwar/provider",
+        "@hiwar/attachments",
+        "@hiwar/text-input",
+        "@hiwar/theme"
+      ],
+      "files": [
+        {
+          "path": "registry/hiwar/ui/composer.tsx",
+          "type": "registry:file",
+          "target": "components/hiwar/ui/composer.tsx"
+        }
+      ]
+    },
+    {
+      "name": "ai-sdk-adapter",
+      "title": "AI SDK adapter",
+      "description": "useHiwarChat: the AI SDK's useChat as Hiwar's HiwarChat. The only item that imports the AI SDK.",
+      "type": "registry:hook",
+      "dependencies": [
+        "ai@7.0.185",
+        "@ai-sdk/react@4.0.190"
+      ],
+      "registryDependencies": [
+        "@hiwar/core"
+      ],
+      "files": [
+        {
+          "path": "registry/hiwar/adapters/ai-sdk/to-hiwar.ts",
+          "type": "registry:file",
+          "target": "components/hiwar/adapters/ai-sdk/to-hiwar.ts"
+        },
+        {
+          "path": "registry/hiwar/adapters/ai-sdk/use-hiwar-chat.ts",
+          "type": "registry:file",
+          "target": "components/hiwar/adapters/ai-sdk/use-hiwar-chat.ts"
+        }
+      ]
+    }
+  ]
+}
