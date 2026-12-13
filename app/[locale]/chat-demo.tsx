@@ -9,6 +9,7 @@ import { useHiwarChat } from '@/registry/hiwar/adapters/ai-sdk/use-hiwar-chat';
 import { Composer } from '@/registry/hiwar/ui/composer';
 import { HiwarProvider } from '@/registry/hiwar/ui/hiwar-provider';
 import { Thread } from '@/registry/hiwar/ui/thread';
+import { ThemeSwitch } from './theme-switch';
 
 /** What the picker needs from a fixture. The reply stays on the server and streams from /api/chat. */
 export interface Scenario {
@@ -101,6 +102,7 @@ export function ChatDemo({ locale, scenarios }: { locale: Locale; scenarios: rea
             >
               {text.otherLocale.name}
             </Link>
+            <ThemeSwitch locale={locale} />
           </div>
         </header>
 

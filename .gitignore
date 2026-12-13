@@ -12,6 +12,8 @@ next-env.d.ts
 
 # registry JSON written by `shadcn build` (the demo serves it; docs/ARCHITECTURE.md §8)
 public/r/
+# Storybook built into the demo for the deploy (pnpm build:deploy): served at /storybook
+public/storybook/
 
 # storybook
 storybook-static/

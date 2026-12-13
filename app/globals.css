@@ -86,6 +86,7 @@
 }
 
 .dark {
+    color-scheme: dark; /* native controls, scrollbars and the select's list follow the theme */
     --background: #131312;
     --foreground: #f2efea;
     --card: #1c1b19;

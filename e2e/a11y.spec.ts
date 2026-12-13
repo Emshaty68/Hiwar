@@ -13,6 +13,7 @@ import type { Locale } from '../registry/hiwar/core/types';
  */
 const REPLY_TIMEOUT = { timeout: 20_000 };
 const pickerLabel = { ar: 'السيناريو', en: 'Scenario' } as const;
+const themeLabel = { ar: 'الوضع الداكن', en: 'Dark theme' } as const;
 const locales: Locale[] = ['ar', 'en'];
 /** The tool each approval scenario stops at (fixtures/ar-approval.ts, fixtures/en-approval.ts). */
 const approval = { ar: { id: 'ar-approval', tool: 'deleteDrafts' }, en: { id: 'en-approval', tool: 'send_outreach' } } as const;
@@ -166,6 +167,7 @@ for (const locale of locales) {
       expect(fresh.map((s) => s.name)).toEqual([
         pickerLabel[locale],
         locale === 'ar' ? 'English' : 'العربية',
+        themeLabel[locale],
         strings.conversation,
         strings.composerPlaceholder,
         strings.attach,

@@ -70,6 +70,32 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm registry:check # builds the registry, installs thread + composer + ai-sdk-adapter into a scratch app, builds it
 
+  deploy:
+    name: Deploy build (demo + registry + Storybook)
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:deploy # what vercel.json runs: registry into /r, Storybook into /storybook, then the demo
+      - run: pnpm deploy:check # starts it and fetches /ar, /en, /r/*.json and /storybook
+
+  links:
+    name: Links (README and docs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false # setup-node would otherwise look for pnpm (from "packageManager"), which this job does not install
+      - run: node scripts/check-links.ts # files, #anchors and web links; no install needed
+
   visual:
     name: Visual (fixture screenshots, Linux)
     needs: checks
