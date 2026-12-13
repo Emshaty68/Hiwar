@@ -93,6 +93,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version-file: .node-version
+          package-manager-cache: false # setup-node would otherwise look for pnpm (from "packageManager"), which this job does not install
       - run: node scripts/check-links.ts # files, #anchors and web links; no install needed
 
   visual:
