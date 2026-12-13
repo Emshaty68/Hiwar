@@ -56,6 +56,8 @@ export interface HiwarStrings {
   /** Before the person's reason on a card they rejected: "Reason: wrong city". */
   reasonLabel: string;
   nothingSentUntilApproved: string;
+  /** Under the Composer while an approval request waits and Send is held (T5.1). */
+  answerApprovalFirst: string;
   // Code blocks (fed to Streamdown's `translations` in T1.4)
   copyCode: string;
   // External link dialog (spike A5) and blocked images (spike A4)
@@ -65,6 +67,8 @@ export interface HiwarStrings {
   copyLink: string;
   cancel: string;
   imageBlocked: string;
+  /** After the text of a link the sanitizer removed (T5.1): "see here (link blocked)". */
+  linkBlocked: string;
   // Citations
   openSource: string;
   /** e.g. "3 sources" / "3 مصادر" */
@@ -126,6 +130,7 @@ const messages: Record<Locale, Messages> = {
       rejectReason: 'سبب الرفض (اختياري)',
       reasonLabel: 'السبب:',
       nothingSentUntilApproved: 'لن يُرسل شيء قبل موافقتك.',
+      answerApprovalFirst: 'أجب عن طلب الموافقة أولًا',
       copyCode: 'نسخ الكود',
       openExternalLink: 'فتح رابط خارجي؟',
       externalLinkWarning: 'أنت على وشك زيارة موقع خارجي.',
@@ -133,6 +138,7 @@ const messages: Record<Locale, Messages> = {
       copyLink: 'نسخ الرابط',
       cancel: 'إلغاء',
       imageBlocked: 'تم حظر صورة خارجية',
+      linkBlocked: 'رابط محجوب',
       openSource: 'افتح المصدر',
     },
     sources: {
@@ -184,6 +190,7 @@ const messages: Record<Locale, Messages> = {
       rejectReason: 'Reason for rejecting (optional)',
       reasonLabel: 'Reason:',
       nothingSentUntilApproved: 'Nothing is sent until you approve.',
+      answerApprovalFirst: 'Answer the approval request first',
       copyCode: 'Copy code',
       openExternalLink: 'Open external link?',
       externalLinkWarning: "You're about to visit an external website.",
@@ -191,6 +198,7 @@ const messages: Record<Locale, Messages> = {
       copyLink: 'Copy link',
       cancel: 'Cancel',
       imageBlocked: 'External image blocked',
+      linkBlocked: 'link blocked',
       openSource: 'Open source',
     },
     sources: {

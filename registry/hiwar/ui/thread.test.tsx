@@ -367,13 +367,40 @@ describe('Thread · what a finished reply announces (T3.2)', () => {
     const intro = { type: 'text', text: 'I drafted one message.' } as const;
     const { update } = renderThread('en', [asked, reply('streaming', [intro])]);
     update([asked, reply('complete', [intro, tool('awaiting-approval')])]);
-    expect(announced()).toBe('Reply finished: I drafted one message.');
+    expect(announced()).toBe('Reply finished: I drafted one message. Approval needed: send_outreach');
 
     // The answer starts the same reply again: the region is emptied, and then says how it ended.
     update([asked, reply('streaming', [intro, tool('running')])]);
     expect(announced()).toBe('');
     update([asked, reply('complete', [intro, tool('done'), { type: 'text', text: 'Sent. Sara has it now.' }])]);
     expect(announced()).toBe('Reply finished: Sent.');
+  });
+});
+
+describe('Thread · announcing an approval request (T5.1)', () => {
+  const waiting = (name: string, over: object = {}): HiwarMessage['parts'][number] => ({ type: 'tool', id: `c-${name}`, name, state: 'awaiting-approval', approval: { id: `a-${name}` }, ...over }) as HiwarMessage['parts'][number];
+  const reply = (status: HiwarStatus, parts: HiwarMessage['parts']): HiwarMessage => ({ id: 'a1', role: 'assistant', status, parts });
+  const asked = question('u1', 'q');
+
+  it('says that approval is needed, and for which tool, when a reply ends on a request', () => {
+    const { update } = renderThread('en', [asked, reply('streaming', [])]);
+    update([asked, reply('complete', [waiting('delete_file')])]);
+    expect(announced()).toBe('Reply finished. Approval needed: delete_file');
+  });
+
+  it('says it in Arabic, and names every tool that waits', () => {
+    const { update } = renderThread('ar', [asked, reply('streaming', [])]);
+    update([asked, reply('complete', [waiting('a_tool'), waiting('b_tool')])]);
+    expect(announced()).toBe('اكتمل الرد. مطلوب موافقتك: a_tool، b_tool');
+  });
+
+  it('adds nothing when the request has an answer, or when the reply was stopped or failed', () => {
+    const { update } = renderThread('en', [asked, reply('streaming', [])]);
+    update([asked, reply('complete', [waiting('x', { state: 'done', approval: { id: 'a', decision: 'approved' } })])]);
+    expect(announced()).toBe('Reply finished');
+    update([asked, reply('streaming', [])]);
+    update([asked, reply('stopped', [waiting('x')])]);
+    expect(announced()).toBe('Reply stopped');
   });
 });
 

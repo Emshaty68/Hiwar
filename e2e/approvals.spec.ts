@@ -18,6 +18,8 @@ const REPLY_TIMEOUT = { timeout: 15_000 };
 const pickerLabel = { ar: 'السيناريو', en: 'Scenario' } as const;
 type Scenario = 'ar-approval' | 'en-approval';
 const locales: Record<Scenario, Locale> = { 'ar-approval': 'ar', 'en-approval': 'en' };
+/** The tool each scenario's request is for, which the end-of-reply announcement names (T5.1). */
+const waitingTool: Record<Scenario, string> = { 'ar-approval': 'deleteDrafts', 'en-approval': 'send_outreach' };
 
 /** "Approved · 2:14 PM" and its Arabic: the time is this device's, so any time will do. */
 const approvedAt = {
@@ -87,7 +89,10 @@ for (const scenario of ['en-approval', 'ar-approval'] as const) {
       await expect(request).toContainText(d.strings.nothingSentUntilApproved);
       // The call that waits has no card of its own: the request stands for it.
       await expect(d.calls.filter({ has: page.getByText(/send_outreach|deleteDrafts/) })).toHaveCount(0);
-      await expect(d.announcer).toHaveText(`${d.strings.replyFinished}: ${firstSentence(fixture.reply, locale)}`);
+      // The first sentence ends with a full stop, so the request follows after a space (T5.1).
+      await expect(d.announcer).toHaveText(
+        `${d.strings.replyFinished}: ${firstSentence(fixture.reply, locale)} ${d.strings.approvalNeeded}: ${waitingTool[scenario]}`,
+      );
       expect(await violationsOf(page)).toEqual([]);
     });
 
@@ -198,28 +203,32 @@ for (const scenario of ['en-approval', 'ar-approval'] as const) {
   });
 }
 
-test('a second question leaves the first request without buttons, and answering the new one answers the new one', async ({ page }) => {
+// Until T5.1 a second question could be sent while a request waited, which left the first without
+// buttons. The demo now holds Send until it is answered (e2e/a11y.spec.ts); that an older request has
+// no buttons is still covered for apps that don't hold, in registry/hiwar/ui/thread.test.tsx.
+test('the same scenario asked again after an answer gets a request of its own, and answering it answers that one', async ({ page }) => {
   const d = await open(page, 'en-approval');
+  const approved = fixtures['en-approval'].continuation!.approved.reply;
   await d.ask();
+  const older = d.requests.nth(0);
+  await d.approve(older).click();
+  await expect(older).toHaveAttribute('data-state', 'approved');
+  await expect(d.replies.last()).toContainText(approved, REPLY_TIMEOUT);
+  await expect(d.replies.last()).toHaveAttribute('data-status', 'complete', REPLY_TIMEOUT);
+
   await d.box.fill('Ask again');
   await d.box.press('Enter');
   await expect(d.replies).toHaveCount(2);
   await expect(d.replies.last()).toHaveAttribute('data-status', 'complete', REPLY_TIMEOUT);
   await expect(d.requests).toHaveCount(2);
+  const newer = d.requests.nth(1);
+  await expect(newer).toHaveAttribute('data-state', 'pending');
 
-  const [older, newer] = [d.requests.nth(0), d.requests.nth(1)];
-  // Still asking, still readable, with nothing to press: an answer to it would drop everything after it.
-  await expect(older).toHaveAttribute('data-state', 'pending');
-  await expect(older).toContainText(d.strings.approvalNeeded);
-  await expect(older.getByRole('button')).toHaveCount(0);
-  await expect(d.approve(newer)).toBeVisible();
-
-  // The same scenario asked twice: each request has an id of its own, so this answers the second one.
+  // Each request has an id of its own, so this answers the second one and leaves the first as it was.
   await d.approve(newer).click();
   await expect(newer).toHaveAttribute('data-state', 'approved');
-  await expect(d.replies.last()).toContainText(fixtures['en-approval'].continuation!.approved.reply, REPLY_TIMEOUT);
-  await expect(older).toHaveAttribute('data-state', 'pending');
+  await expect(d.replies.last()).toContainText(approved, REPLY_TIMEOUT);
+  await expect(older).toHaveAttribute('data-state', 'approved');
   await expect(d.replies).toHaveCount(2);
-  await expect(d.replies.first()).not.toContainText(fixtures['en-approval'].continuation!.approved.reply);
   expect(await violationsOf(page)).toEqual([]);
 });

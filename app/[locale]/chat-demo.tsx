@@ -4,6 +4,7 @@ import { ChevronDownIcon, SparkleIcon } from 'lucide-react';
 import Link from 'next/link';
 import { type ReactNode, useId, useState } from 'react';
 import type { Locale } from '@/lib/locales';
+import { hasPendingApproval } from '@/registry/hiwar/core/approval';
 import { useHiwarChat } from '@/registry/hiwar/adapters/ai-sdk/use-hiwar-chat';
 import { Composer } from '@/registry/hiwar/ui/composer';
 import { HiwarProvider } from '@/registry/hiwar/ui/hiwar-provider';
@@ -138,7 +139,14 @@ function Conversation({ scenario, intro }: { scenario: Scenario; intro: ReactNod
       />
       {/* The box stays at the bottom of the visible page; its padding clears a home indicator. */}
       <div className="mx-auto w-full max-w-[calc(720px+3rem)] shrink-0 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-6 sm:pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <Composer status={chat.status} onSend={chat.send} onStop={chat.stop} defaultValue={scenario.prompt} attachments />
+        <Composer
+          status={chat.status}
+          onSend={chat.send}
+          onStop={chat.stop}
+          awaitingApproval={hasPendingApproval(chat.messages)}
+          defaultValue={scenario.prompt}
+          attachments
+        />
       </div>
     </main>
   );
