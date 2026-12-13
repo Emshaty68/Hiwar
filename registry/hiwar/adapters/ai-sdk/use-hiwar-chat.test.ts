@@ -82,7 +82,55 @@ const withId = (chunks: UIMessageChunk[], messageId: string): UIMessageChunk[] =
   chunks.map((chunk) => (chunk.type === 'start' ? { ...chunk, messageId } : chunk));
 const ERROR_TEXT = 'The model stopped responding (upstream timeout).';
 
+/** jsdom has no DataTransfer, which the adapter uses to make the FileList `sendMessage` takes. */
+class FakeDataTransfer {
+  private list: File[] = [];
+  items = { add: (file: File) => void this.list.push(file) };
+  /** The SDK checks `instanceof FileList` and then reads it as an array. */
+  get files() {
+    const files = this.list;
+    const list = Object.create(FileList.prototype) as FileList;
+    Object.defineProperty(list, 'length', { value: files.length });
+    Object.defineProperty(list, Symbol.iterator, { value: () => files[Symbol.iterator]() });
+    files.forEach((file, index) => {
+      Object.defineProperty(list, index, { value: file });
+    });
+    return list;
+  }
+}
+
 describe('useHiwarChat', () => {
+  beforeEach(() => {
+    vi.stubGlobal('DataTransfer', FakeDataTransfer);
+  });
+
+  it('sends files with the text, as data URLs, and they come back as file parts of the user message', async () => {
+    const { result } = renderHook(() => useHiwarChat({ api: '/api/chat?scenario=ar-basic', throttleMs: 0 }));
+    const photo = new File([new Uint8Array([1, 2, 3])], 'photo.png', { type: 'image/png' });
+    act(() => result.current.send('what is this?', [photo]));
+    // Reading the files takes a moment, during which the chat is still idle.
+    await waitFor(() => expect(result.current.messages).toHaveLength(2));
+    await waitFor(() => expect(result.current.status).toBe('idle'));
+    const [u] = result.current.messages;
+    expect(u!.parts.map((p) => p.type)).toEqual(['file', 'text']);
+    expect(u!.parts[0]).toMatchObject({ type: 'file', name: 'photo.png', mediaType: 'image/png', url: 'data:image/png;base64,AQID' });
+    expect((requests[0]!.body.messages[0] as unknown as { parts: { type: string }[] }).parts.map((p) => p.type)).toEqual(['file', 'text']);
+  });
+
+  it('sends a message of only files without an empty text part', async () => {
+    const { result } = renderHook(() => useHiwarChat({ api: '/api/chat?scenario=ar-basic', throttleMs: 0 }));
+    act(() => result.current.send('', [new File(['x'], 'a.txt', { type: 'text/plain' })]));
+    await waitFor(() => expect(result.current.messages).toHaveLength(2));
+    await waitFor(() => expect(result.current.status).toBe('idle'));
+    expect(result.current.messages[0]!.parts.map((p) => p.type)).toEqual(['file']);
+  });
+
+  it('sends nothing for no text and no files', () => {
+    const { result } = renderHook(() => useHiwarChat({ api: '/api/chat?scenario=ar-basic', throttleMs: 0 }));
+    act(() => result.current.send('', []));
+    expect(requests).toHaveLength(0);
+  });
+
   it('sends a message and streams the reply to completion', async () => {
     const { result } = renderHook(() => useHiwarChat({ api: '/api/chat?scenario=ar-basic', throttleMs: 0 }));
     expect(result.current.status).toBe('idle');

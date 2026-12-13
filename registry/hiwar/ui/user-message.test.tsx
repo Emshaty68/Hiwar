@@ -217,3 +217,48 @@ describe('UserMessage · when a reply starts', () => {
     expect(editButton()).toBeInTheDocument();
   });
 });
+
+describe('UserMessage · files (T4.2)', () => {
+  const withFiles = (...parts: HiwarPart[]): HiwarMessage => ({ id: 'u1', role: 'user', status: 'complete', parts });
+  const image: HiwarPart = { type: 'file', id: 'f1', name: 'photo.png', mediaType: 'image/png', url: 'data:image/png;base64,AAAA' };
+  const doc: HiwarPart = { type: 'file', id: 'f2', name: 'brief.pdf', mediaType: 'application/pdf', url: 'data:application/pdf;base64,AAAA' };
+  const text: HiwarPart = { type: 'text', text: 'what is this?' };
+  const renderIt = (message: HiwarMessage, onEdit?: () => void) =>
+    render(
+      <HiwarProvider locale="en">
+        <UserMessage message={message} onEdit={onEdit} />
+      </HiwarProvider>,
+    );
+
+  it('shows an image as a picture named after the file, above the bubble', () => {
+    const { container } = renderIt(withFiles(image, text));
+    const img = screen.getByRole('img', { name: 'photo.png' });
+    expect(img.getAttribute('src')).toBe('data:image/png;base64,AAAA');
+    const bubble = screen.getByText('what is this?');
+    expect(img.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector('[data-hiwar="message-files"]')).not.toBeNull();
+  });
+
+  it('shows any other file as a chip with its name', () => {
+    renderIt(withFiles(doc, text));
+    expect(screen.getByText('brief.pdf')).toBeTruthy();
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it('shows an image with no usable address as a chip, never as a picture', () => {
+    renderIt(withFiles({ ...image, url: 'javascript:alert(1)' }, { ...image, id: 'f3', name: 'b.png', url: undefined }));
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByText('photo.png')).toBeTruthy();
+    expect(screen.getByText('b.png')).toBeTruthy();
+  });
+
+  it('draws no bubble for a message of only files', () => {
+    const { container } = renderIt(withFiles(image));
+    expect(container.querySelector('.bg-accent')).toBeNull();
+  });
+
+  it('has no Edit button, since an edit would drop the files', () => {
+    renderIt(withFiles(image, text), vi.fn());
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+  });
+});

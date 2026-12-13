@@ -135,7 +135,7 @@ function Conversation({ scenario, intro }: { scenario: Scenario; intro: ReactNod
         className="flex-1"
       />
       <div className="mx-auto w-full max-w-[calc(720px+3rem)] shrink-0 p-6">
-        <Composer status={chat.status} onSend={chat.send} onStop={chat.stop} defaultValue={scenario.prompt} />
+        <Composer status={chat.status} onSend={chat.send} onStop={chat.stop} defaultValue={scenario.prompt} attachments />
       </div>
     </main>
   );

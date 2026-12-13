@@ -1,11 +1,11 @@
 'use client';
 
-import { PencilIcon } from 'lucide-react';
+import { FileTextIcon, PencilIcon } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { detectDirection } from '../core/direction';
-import type { HiwarMessage, HiwarPart } from '../core/types';
+import type { HiwarFilePart, HiwarMessage, HiwarPart } from '../core/types';
 import { useHiwar } from './hiwar-provider';
 import { useAutoGrow } from './use-auto-grow';
 
@@ -14,6 +14,10 @@ import { useAutoGrow } from './use-auto-grow';
  * at the bottom on that side. With `onEdit` it has an Edit button under it (T4.1). Pressing it
  * swaps the bubble for a box with the text in it, Cancel and Send: Send hands the new text to
  * `onEdit`, and the caller drops everything after this message and asks for a new reply.
+ *
+ * Files the person attached (T4.2) show above the bubble: an image as a thumbnail, any other file as
+ * a chip with its name. A message with files has no Edit: sending an edit keeps only text, so it
+ * would drop them without a word.
  */
 export interface UserMessageProps {
   message: HiwarMessage;
@@ -28,7 +32,8 @@ export interface UserMessageProps {
 export function UserMessage({ message, onEdit, className }: UserMessageProps) {
   const { dir, strings } = useHiwar();
   const texts = textsOf(message.parts);
-  const canEdit = onEdit !== undefined && texts.length > 0;
+  const files = message.parts.filter((part): part is HiwarFilePart => part.type === 'file');
+  const canEdit = onEdit !== undefined && texts.length > 0 && files.length === 0;
   const [editing, setEditing] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
   const focusEditButton = useRef(false);
@@ -65,6 +70,15 @@ export function UserMessage({ message, onEdit, className }: UserMessageProps) {
         />
       ) : (
         <>
+          {files.length > 0 && (
+            <ul data-hiwar="message-files" className="flex max-w-[80%] flex-wrap justify-end gap-2">
+              {files.map((file) => (
+                <li key={file.id}>
+                  <FileView file={file} />
+                </li>
+              ))}
+            </ul>
+          )}
           {texts.length > 0 && (
             // The smaller corner (the "tail") is the bottom one on the end side, where the bubble sits.
             <div className="max-w-[80%] rounded-2xl rounded-ee-sm bg-accent px-4 py-3 text-[15px] leading-6 text-foreground">
@@ -186,4 +200,22 @@ function MessageEditor({
 
 function textsOf(parts: readonly HiwarPart[]): string[] {
   return parts.flatMap((part) => (part.type === 'text' && part.text.trim() ? [part.text] : []));
+}
+
+/** Only these can be an `img` source: the file's own bytes, a blob, or a web address. Nothing that runs. */
+const IMAGE_URL = /^(data:image\/|blob:|https?:\/\/)/i;
+
+function FileView({ file }: { file: HiwarFilePart }) {
+  if (file.url && file.mediaType.startsWith('image/') && IMAGE_URL.test(file.url)) {
+    // eslint-disable-next-line @next/next/no-img-element -- the file the person attached: a data URL or a blob
+    return <img src={file.url} alt={file.name} className="max-h-48 max-w-full rounded-2xl border border-input object-cover" />;
+  }
+  return (
+    <span className="flex max-w-64 items-center gap-2 rounded-xl border border-input bg-muted px-3 py-2 text-[13px] leading-5 text-foreground">
+      <FileTextIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <bdi dir="auto" className="truncate">
+        {file.name}
+      </bdi>
+    </span>
+  );
 }

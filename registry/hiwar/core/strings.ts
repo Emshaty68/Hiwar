@@ -14,6 +14,10 @@ export interface HiwarStrings {
   stop: string;
   attach: string;
   removeAttachment: string;
+  /** Accessible name of the list of files waiting to be sent (T4.2). */
+  attachments: string;
+  /** Shown on a file whose type the Composer does not take. */
+  unsupportedFileType: string;
   enterToSend: string;
   // Messages
   copy: string;
@@ -69,6 +73,8 @@ export interface HiwarStrings {
   source(index: number): string;
   /** e.g. "File too large · max 10 MB" / "الملف كبير جدًا · الحد 10 ميغابايت" */
   fileTooLarge(maxBytes: number): string;
+  /** e.g. "Too many files · max 5" / "عدد الملفات كبير · الحد 5" */
+  tooManyFiles(maxFiles: number): string;
 }
 
 type PluralForms = Partial<Record<Intl.LDMLPluralRule, string>> & { other: string };
@@ -79,6 +85,7 @@ interface Messages {
   sources: PluralForms;
   source: string;
   fileTooLarge: string;
+  tooManyFiles: string;
 }
 
 const messages: Record<Locale, Messages> = {
@@ -89,6 +96,8 @@ const messages: Record<Locale, Messages> = {
       stop: 'إيقاف',
       attach: 'إرفاق ملف',
       removeAttachment: 'إزالة المرفق',
+      attachments: 'المرفقات',
+      unsupportedFileType: 'نوع الملف غير مدعوم',
       enterToSend: 'اضغط Enter للإرسال · Shift+Enter لسطر جديد',
       copy: 'نسخ',
       copied: 'تم النسخ',
@@ -136,6 +145,7 @@ const messages: Record<Locale, Messages> = {
     },
     source: 'المصدر {n}',
     fileTooLarge: 'الملف كبير جدًا · الحد {size}',
+    tooManyFiles: 'عدد الملفات كبير · الحد {n}',
   },
   en: {
     plain: {
@@ -144,6 +154,8 @@ const messages: Record<Locale, Messages> = {
       stop: 'Stop',
       attach: 'Attach a file',
       removeAttachment: 'Remove attachment',
+      attachments: 'Attachments',
+      unsupportedFileType: 'File type not supported',
       enterToSend: 'Enter to send · Shift+Enter for a new line',
       copy: 'Copy',
       copied: 'Copied',
@@ -187,6 +199,7 @@ const messages: Record<Locale, Messages> = {
     },
     source: 'Source {n}',
     fileTooLarge: 'File too large · max {size}',
+    tooManyFiles: 'Too many files · max {n}',
   },
 };
 
@@ -204,6 +217,7 @@ export function createStrings(locale: Locale, options: CreateStringsOptions = {}
     sources: (count) => (m.sources[pluralCategory(locale, count)] ?? m.sources.other).replace('{n}', n(count)),
     source: (index) => m.source.replace('{n}', n(index)),
     fileTooLarge: (maxBytes) => m.fileTooLarge.replace('{size}', formatFileSize(locale, maxBytes, format)),
+    tooManyFiles: (maxFiles) => m.tooManyFiles.replace('{n}', n(maxFiles)),
     ...overrides,
   };
 }
