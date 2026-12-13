@@ -22,6 +22,10 @@
     "storybook": "storybook dev --port 6006",
     "build-storybook": "storybook build",
     "registry:build": "shadcn build",
+    "build:deploy": "pnpm registry:build && storybook build -o public/storybook && next build",
+    "screenshots": "node scripts/readme-screenshots.mjs",
+    "links": "node scripts/check-links.ts",
+    "deploy:check": "node scripts/deploy-check.mjs",
     "registry:check": "node scripts/registry-install-check.mjs"
   },
   "dependencies": {

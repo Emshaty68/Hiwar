@@ -283,12 +283,26 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 - **Not covered:** an item installed on its own (all 16 are in the chain of the three, so all 16 are built, but only together; the unit test checks each one's imports); a consumer on Windows or with npm/yarn (the job uses pnpm on Linux); the scratch app uses the newest `create-next-app`, so a release that breaks it fails CI without any change here.
 
 
-### T5.3 Ship · M
+### T5.3 Ship · M ✅ built 2026-12-13 (the live deploy and the video are the owner's)
 - Deploy demo and Storybook; README (problem, how Hiwar differs from AI Elements and assistant-ui, architecture diagram, install, screenshots in both languages, numbers: test count, axe 0); 60-second video. **Tests:** link check in CI. Depends on T5.1, T5.2.
 - **From T1.7:** the demo page is light only, while the Figma's English screen is dark. Add the dark theme (`.dark` on `<html>`, from the OS setting or a switch).
+- **Built:**
+  - **Dark theme:** follows the OS on a first visit; a header toggle (`ThemeSwitch`, aria-pressed, one name) overrides it and is saved in `localStorage`; a head script (`app/[locale]/theme.ts`) sets `.dark` before first paint; `color-scheme: dark` for native controls.
+  - **Deploy wiring:** `vercel.json` → `pnpm build:deploy` (registry into `/r`, Storybook into `/storybook`, then the demo); `next.config.ts` redirects `/storybook` to `/storybook/index.html` (found by loading it: Next drops the trailing slash, so `/storybook/` was a 404). `public/r` and `public/storybook` are git-ignored; ESLint and Vitest skip `public/`.
+  - **README:** problem, what it does, how it differs from AI Elements and assistant-ui (from their docs), install, architecture, numbers, deploying; four screenshots (ar/en × light/dark) from `pnpm screenshots`.
+  - **CI:** job `deploy` (`pnpm build:deploy` then `pnpm deploy:check`) and job `links` (`scripts/check-links.ts`).
+  - Also committed with it: the `docs/WORKFLOW.md` edit (an autonomous execution and approval policy), as its own commit `cf48021`. It is a repo document, so it does not change the rule of asking before a push or a PR.
+- **Three choices from the plan review:** dark theme from the OS plus a switch; Storybook inside the demo at `/storybook`; everything doable in the repo now, with the deploy and the video left to the owner.
+- **Tests:**
+  - Unit (17 new): the head script (3), the link checker (14: extraction, anchors, local links, web answers).
+  - `e2e/theme.spec.ts` (8, ar and en): the OS decides on first paint (class present at DOMContentLoaded), the switch overrides and survives a reload, the page follows the OS while open, axe on the dark page empty and after a reply. `e2e/a11y.spec.ts`: the Tab walk now has the switch after the language link.
+  - CI: `deploy` fetches `/ar`, `/en`, `/r/registry.json`, `/r/thread.json`, `/storybook/`, `/storybook/index.json`; `links` checks the README and `docs/` (only a 404 or 410 fails).
+  - Mutation check: 11 deliberate bugs (the head script ignoring the saved choice or inverting the OS; the link checker not skipping code, treating 500 as broken, not checking anchors, checking localhost; a broken README link and anchor; no head script, a choice not saved, a wrong switch name) and the missing `/storybook` redirect against `deploy:check`. All caught.
+  - Totals: unit 891 (three runs), e2e 263 (255 before, 8 new).
+- **Not done:** the live deploy (connect the repo to Vercel; then put the address in the README's install snippet), the 60-second video, and the demo address in a link check (the README has none until it exists). Not covered: a real Vercel build (the same commands run in CI on Linux), and the switch on a real phone.
 
 ---
 
 ## Next task
 
-**M0 is complete** (T0.1–T0.4); **T1.1–T1.7** are done, except T1.7's Vercel preview, which needs the repo connected to Vercel. **M2 is complete** (T2.1–T2.4). With Retry from T2.4, M1's exit criteria are met but for that preview. D16, from T2.3, waits for review. **M3 is complete** (T3.1 ToolCallCard, T3.2 ApprovalCard and approval flow). **M4 is complete**: T4.1 (Edit and resend), T4.2 (Attachments) and T4.3 (Mobile layout) are built. T5.1 (Accessibility pass) and T5.2 (Registry) are built. Next is **T5.3: Ship**.
+**M0 is complete** (T0.1–T0.4); **T1.1–T1.7** are done, except T1.7's Vercel preview, which needs the repo connected to Vercel. **M2 is complete** (T2.1–T2.4). With Retry from T2.4, M1's exit criteria are met but for that preview. D16, from T2.3, waits for review. **M3 is complete** (T3.1 ToolCallCard, T3.2 ApprovalCard and approval flow). **M4 is complete**: T4.1 (Edit and resend), T4.2 (Attachments) and T4.3 (Mobile layout) are built. T5.1, T5.2 and T5.3 are built. What is left is the owner's: connect the repo to Vercel, add the live address to the README, record the video.

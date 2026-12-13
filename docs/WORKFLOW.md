@@ -71,6 +71,8 @@ jobs:
   checks:  pnpm install --frozen-lockfile → lint → typecheck → test (Vitest) → next build → storybook build
   e2e:     needs checks → build app + Storybook → playwright install chromium → e2e (projects "app" and "storybook", + axe), upload playwright-report on failure
   visual:  needs checks → build app + Storybook → playwright install chromium → pnpm visual against the Linux baselines, upload visual-report on failure
+  deploy:   needs checks → pnpm build:deploy → pnpm deploy:check (next start; fetch /ar, /en, /r/*.json, /storybook)
+  links:    node scripts/check-links.ts (README and docs: files, #anchors, web links; only a 404 or 410 fails)
   registry: needs checks → pnpm registry:check (shadcn build → serve it → fresh Next.js app → shadcn init → add 3 items → next build)
 
 update-visual-baselines.yml (label "update-visual-baselines" on a PR, or Run workflow on a branch):

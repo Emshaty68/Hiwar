@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { dirFor, isLocale, locales } from '@/lib/locales';
 import { fontVariables } from '../fonts';
 import '../globals.css';
+import { THEME_SCRIPT } from './theme';
 
 export const metadata: Metadata = {
   title: 'Hiwar · حوار',
@@ -31,7 +32,11 @@ export default async function RootLayout({ children, params }: LayoutProps<'/[lo
   if (!isLocale(locale)) notFound();
 
   return (
-    <html lang={locale} dir={dirFor(locale)} className={fontVariables}>
+    // suppressHydrationWarning: the script below adds the `dark` class to <html> before React runs.
+    <html lang={locale} dir={dirFor(locale)} className={fontVariables} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>{children}</body>
     </html>
   );
