@@ -56,6 +56,20 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
+  registry:
+    name: Registry (install 3 items into a fresh Next.js app)
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm registry:check # builds the registry, installs thread + composer + ai-sdk-adapter into a scratch app, builds it
+
   visual:
     name: Visual (fixture screenshots, Linux)
     needs: checks

@@ -22,7 +22,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
+} from './dialog';
 import { cn } from '@/lib/utils';
 import type { HiwarStrings } from '../core/strings';
 import type { HiwarSourcePart } from '../core/types';

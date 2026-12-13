@@ -268,8 +268,20 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
   - Mutation check: 18 deliberate bugs (12 unit, 6 e2e). Two first survived: the box's description on a touch screen (a test added), and a focus ring removed from the thread, which the walk missed because the outline's width still changed under `outline-style: none` (the walk now counts only an outline that can be seen). All 18 caught.
 - **Not covered:** a real screen reader (NVDA, VoiceOver) reading the live region and the hold; the focus check is a heuristic (a change in the look) and does not judge contrast of the indicator itself.
 
-### T5.2 Registry · M
+### T5.2 Registry · M ✅ done 2026-12-13
 - `registry.json`, `shadcn build`; a CI job installs 3 items into a fresh scratch Next.js app and builds it. **Tests:** that CI job. Depends on M3.
+- **Built:**
+  - `registry.json`: 16 items (`core`, `theme`, `provider`, `dialog`, `citation`, `markdown`, `tool-call-card`, `approval-card`, `message-actions`, `text-input`, `user-message`, `attachments`, `message`, `thread`, `composer`, `ai-sdk-adapter`), each with the npm packages it imports (pinned to this repo's versions) and the items it needs. `pnpm registry:build` writes `public/r/*.json` (git-ignored; T5.3 builds it into the deploy).
+  - `dialog.tsx` moved from `components/ui` to `registry/hiwar/ui`, so the registry can ship it (Markdown imports `./dialog`).
+  - `theme` item: the colours of `app/globals.css` (light and dark), the tokens shadcn lacks, the `:lang(ar)` line height and the two `@source` lines for Streamdown.
+  - `scripts/registry-install-check.mjs` (`pnpm registry:check`) and a CI job `registry` that runs it.
+- **Two choices from the plan review:** files land in `components/hiwar/{core,ui,adapters/ai-sdk}` (each file a `registry:file` with a `target`, so relative imports keep working); the CI job installs `thread`, `composer` and `ai-sdk-adapter`. A third, made while building: items name each other as `@hiwar/<item>` (shadcn follows a dependency only by full URL or namespace), so a consumer adds a `registries` line to `components.json` and no domain is written into the repo.
+- **Tests:**
+  - Unit: `scripts/registry.test.ts` (37): the shape of every file entry, every kit file in exactly one item, links only to items that exist, every import of every file covered by its own item's dependencies (one test per file), pinned versions equal `package.json`, the theme equals `app/globals.css`.
+  - The CI job: build the registry, serve it, fresh Next.js app (newest `create-next-app`), `shadcn init`, add the 3 items, check the theme applied to `globals.css`, put a page on them, `next build`. Took about 1.5 minutes locally.
+  - Mutation check: 9 deliberate registry.json bugs against the unit test (two survived until the test required each item to list its own imports instead of the whole chain's; then all 9 caught), and one against the install job (Streamdown left out of Markdown: the build fails with "Can't resolve streamdown").
+- **Not covered:** an item installed on its own (all 16 are in the chain of the three, so all 16 are built, but only together; the unit test checks each one's imports); a consumer on Windows or with npm/yarn (the job uses pnpm on Linux); the scratch app uses the newest `create-next-app`, so a release that breaks it fails CI without any change here.
+
 
 ### T5.3 Ship · M
 - Deploy demo and Storybook; README (problem, how Hiwar differs from AI Elements and assistant-ui, architecture diagram, install, screenshots in both languages, numbers: test count, axe 0); 60-second video. **Tests:** link check in CI. Depends on T5.1, T5.2.
@@ -279,4 +291,4 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ## Next task
 
-**M0 is complete** (T0.1–T0.4); **T1.1–T1.7** are done, except T1.7's Vercel preview, which needs the repo connected to Vercel. **M2 is complete** (T2.1–T2.4). With Retry from T2.4, M1's exit criteria are met but for that preview. D16, from T2.3, waits for review. **M3 is complete** (T3.1 ToolCallCard, T3.2 ApprovalCard and approval flow). **M4 is complete**: T4.1 (Edit and resend), T4.2 (Attachments) and T4.3 (Mobile layout) are built. T5.1 (Accessibility pass) is built. Next is **T5.2: Registry**.
+**M0 is complete** (T0.1–T0.4); **T1.1–T1.7** are done, except T1.7's Vercel preview, which needs the repo connected to Vercel. **M2 is complete** (T2.1–T2.4). With Retry from T2.4, M1's exit criteria are met but for that preview. D16, from T2.3, waits for review. **M3 is complete** (T3.1 ToolCallCard, T3.2 ApprovalCard and approval flow). **M4 is complete**: T4.1 (Edit and resend), T4.2 (Attachments) and T4.3 (Mobile layout) are built. T5.1 (Accessibility pass) and T5.2 (Registry) are built. Next is **T5.3: Ship**.
