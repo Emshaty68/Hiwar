@@ -118,7 +118,9 @@ export function Thread({
         aria-label={strings.conversation}
         // Focusable so keyboard users can scroll it even when no message has a link or button.
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+        // `relative`: the screen-reader-only labels inside are absolutely positioned. Without a positioned
+        // scroller they hang below the thread and make the whole page scrollable (found in T4.3).
+        className="relative min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
       >
         <div ref={contentRef} className="mx-auto flex w-full max-w-[calc(720px+3rem)] flex-col gap-6 px-6 py-8">
           {messages.length === 0

@@ -21,11 +21,13 @@ import type { HiwarChat } from '../core/types';
 import { AttachmentList, useAttachments } from './attachments';
 import { useHiwar } from './hiwar-provider';
 import { useAutoGrow } from './use-auto-grow';
+import { type EnterToSend, isSendKey, useEnterToSend } from './use-enter-to-send';
 
 /**
  * The message box (T1.6). It grows with its text up to eight lines, takes the direction of what
  * is typed (majority of letters, the same rule as the messages: ARCHITECTURE.md §5), sends on
- * Enter and adds a line on Shift+Enter, and never sends while an IME is composing. While a reply
+ * Enter and adds a line on Shift+Enter, and never sends while an IME is composing. On a touch screen
+ * Enter adds a line and only the Send button sends (`enterToSend`, T4.3). While a reply
  * streams, Send becomes Stop.
  *
  * Attachments (T4.2), when `attachments` is on: a paperclip button, paste and drag-and-drop add files
@@ -48,6 +50,11 @@ export interface ComposerProps {
   attachments?: boolean | Partial<AttachmentRules>;
   /** Stops the reply that is streaming. */
   onStop: () => void;
+  /**
+   * Whether Enter sends. `'auto'` (default): yes, except on a touch screen, where there is no Shift+Enter
+   * and Enter adds a line, so only Send sends. Without Enter-to-send, Ctrl+Enter or Cmd+Enter still sends.
+   */
+  enterToSend?: EnterToSend;
   /** Text already in the box when it first renders. */
   defaultValue?: string;
   /** Default: the `composerPlaceholder` string. It is also the box's accessible name. */
@@ -66,6 +73,7 @@ export function Composer({
   status,
   onSend,
   onStop,
+  enterToSend: enterOption = 'auto',
   attachments: attachmentOption = false,
   defaultValue = '',
   placeholder,
@@ -82,6 +90,7 @@ export function Composer({
   const composing = useRef(false);
   const sentAt = useRef(Number.NEGATIVE_INFINITY);
   const hintId = useId();
+  const enterToSend = useEnterToSend(enterOption);
   const streaming = status === 'streaming';
   const text = value.trim();
   const label = placeholder ?? strings.composerPlaceholder;
@@ -163,11 +172,11 @@ export function Composer({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key !== 'Enter' || event.shiftKey) return;
+    if (!isSendKey(event, enterToSend)) return;
     // An IME (Japanese, Chinese, Korean…) uses Enter to pick a word. Safari ends the composition
     // before that keydown, so there only keyCode 229 shows it.
     if (event.nativeEvent.isComposing || composing.current || event.keyCode === 229) return;
-    // Enter never adds a line: it sends, or does nothing while there's nothing to send.
+    // With Enter-to-send on, Enter never adds a line: it sends, or does nothing while there's nothing to send.
     event.preventDefault();
     send();
   };
@@ -222,8 +231,8 @@ export function Composer({
         rows={1}
         placeholder={label}
         aria-label={label}
-        aria-describedby={streaming ? undefined : hintId}
-        enterKeyHint="send"
+        aria-describedby={streaming || !enterToSend ? undefined : hintId}
+        enterKeyHint={enterToSend ? 'send' : 'enter'}
         autoFocus={autoFocus}
         className="field-sizing-content max-h-48 min-h-6 w-full resize-none bg-transparent px-1 text-start text-[15px] leading-6 outline-none placeholder:text-muted-foreground"
       />
@@ -266,10 +275,12 @@ export function Composer({
           </Button>
         ) : (
           <>
-            {/* Keyboard help: hidden when the box is narrow (phones have no Shift+Enter anyway). */}
-            <p id={hintId} className="hidden text-xs leading-4 text-muted-foreground @sm:block">
-              {strings.enterToSend}
-            </p>
+            {/* Keyboard help: hidden when the box is narrow, and when Enter doesn't send. */}
+            {enterToSend && (
+              <p id={hintId} className="hidden text-xs leading-4 text-muted-foreground @sm:block">
+                {strings.enterToSend}
+              </p>
+            )}
             <Button
               ref={keepFocusInComposer}
               type="submit"

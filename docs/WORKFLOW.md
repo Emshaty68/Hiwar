@@ -78,7 +78,7 @@ update-visual-baselines.yml (label "update-visual-baselines" on a PR, or Run wor
   commit:  needs render, runs no repo code → PNGs under e2e/__screenshots__/linux only → commit to the branch → start CI → remove the label
 ```
 
-CI reads the Node version from `.node-version` (26, same as local via fnm and Vercel's default; AI SDK 7 needs ≥ 22). Chromium only until T4.3 adds a mobile project.
+CI reads the Node version from `.node-version` (26, same as local via fnm and Vercel's default; AI SDK 7 needs ≥ 22). Chromium only; `pnpm e2e` runs the `app` (desktop), `mobile` (375 × 812, touch) and `storybook` projects.
 
 ## PR template checklist
 

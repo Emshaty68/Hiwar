@@ -16,7 +16,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "playwright test --project=app --project=storybook",
+    "e2e": "playwright test --project=app --project=mobile --project=storybook",
     "visual": "playwright test --project=visual",
     "visual:baseline": "playwright test --project=visual --update-snapshots",
     "storybook": "storybook dev --port 6006",

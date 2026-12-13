@@ -38,7 +38,8 @@ hiwar/
 │  │  │                       and the SourceList it opens under a reply
 │  │  ├─ composer.tsx         auto-growing textarea (dir from detectDirection), Enter / Shift+Enter / IME,
 │  │  │                       send ↔ stop; paperclip, paste and drop for files (T4.2)
-│  │  └─ attachments.tsx      useAttachments (checks files, owns the preview object URLs) + the chips
+│  │  ├─ attachments.tsx      useAttachments (checks files, owns the preview object URLs) + the chips
+│  │  └─ use-enter-to-send.ts whether Enter sends: yes, except on a touch screen (T4.3); isSendKey
 │  └─ adapters/
 │     └─ ai-sdk/              ← the ONLY folder that imports 'ai' or '@ai-sdk/react'
 │        ├─ to-hiwar.ts       UIMessage → HiwarMessage (pure function, unit-tested)

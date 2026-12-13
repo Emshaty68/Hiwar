@@ -8,6 +8,7 @@ import { detectDirection } from '../core/direction';
 import type { HiwarFilePart, HiwarMessage, HiwarPart } from '../core/types';
 import { useHiwar } from './hiwar-provider';
 import { useAutoGrow } from './use-auto-grow';
+import { isSendKey, useEnterToSend } from './use-enter-to-send';
 
 /**
  * The user's own message (T1.5): a bubble on the end side, with the smaller corner (the "tail")
@@ -129,6 +130,7 @@ function MessageEditor({
   const [draft, setDraft] = useState(initial);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const composing = useRef(false);
+  const enterToSend = useEnterToSend();
   const text = draft.trim();
   const changed = text !== '' && text !== initial.trim();
 
@@ -152,7 +154,7 @@ function MessageEditor({
     if (event.key === 'Escape') {
       event.preventDefault();
       onCancel();
-    } else if (event.key === 'Enter' && !event.shiftKey) {
+    } else if (isSendKey(event, enterToSend)) {
       event.preventDefault();
       send();
     }
@@ -183,7 +185,7 @@ function MessageEditor({
         dir={detectDirection(draft, dir)}
         rows={1}
         aria-label={strings.editMessage}
-        enterKeyHint="send"
+        enterKeyHint={enterToSend ? 'send' : 'enter'}
         className="field-sizing-content max-h-48 min-h-6 w-full resize-none bg-transparent px-1 text-start text-[15px] leading-6 outline-none"
       />
       <div className="flex items-center justify-end gap-2">
