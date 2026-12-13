@@ -16,6 +16,7 @@ hiwar/
 │  │  ├─ first-sentence.ts    a reply's first sentence as plain text, announced when it ends (AUDIT M11)
 │  │  ├─ copy-text.ts         what Copy puts on the clipboard: a reply's markdown, then its sources (T2.4)
 │  │  ├─ safe-href.ts         http(s) or nothing: the one rule for a source's address becoming a link
+│  │  ├─ approval.ts          pendingApprovals / hasPendingApproval: the latest reply's unanswered requests (T5.1)
 │  │  └─ strings.ts           UI strings for ar / en
 │  ├─ ui/                     ← React components; props in, callbacks out; no AI SDK import
 │  │  ├─ hiwar-provider.tsx   locale, dir, strings, Radix DirectionProvider
@@ -32,6 +33,8 @@ hiwar/
 │  │  ├─ hold-back.ts         unfinished syntax at the end of a streaming reply stays hidden (runs before remend)
 │  │  ├─ rehype-citations.ts  `[n]` in prose → <hiwar-citation>, after sanitize; markdown.tsx renders it as a
 │  │  │                       CitationMarker when the message has source n, else as the text (AUDIT M7)
+│  │  ├─ rehype-blocked-links.ts the sanitizer's "[blocked]" span → <hiwar-blocked-link>, labelled in the
+│  │  │                       UI's language by markdown.tsx (T5.1)
 │  │  ├─ tool-call-card.tsx
 │  │  ├─ approval-card.tsx
 │  │  ├─ citation.tsx         CitationMarker + CitationPreview (Radix popover), SourcesButton (the chip)

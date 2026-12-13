@@ -29,6 +29,7 @@ import type { HiwarSourcePart } from '../core/types';
 import { CitationMarker } from './citation';
 import { holdBack } from './hold-back';
 import { CITATION_TAG, rehypeCitations } from './rehype-citations';
+import { BLOCKED_LINK_TAG, rehypeBlockedLinks } from './rehype-blocked-links';
 import { rehypeDir } from './rehype-dir';
 
 /**
@@ -60,6 +61,7 @@ const rehypePlugins: NonNullable<StreamdownProps['rehypePlugins']> = [
   ...Object.values(defaultRehypePlugins),
   rehypeDir,
   rehypeCitations,
+  rehypeBlockedLinks,
 ];
 
 /** The message's sources by number, for the citation markers. */
@@ -152,6 +154,9 @@ export function Markdown({
         return <BlockedImage alt={alt} label={strings.imageBlocked} />;
       },
       [CITATION_TAG]: MarkdownCitation,
+      [BLOCKED_LINK_TAG]: function MarkdownBlockedLink({ children }: Record<string, unknown>) {
+        return <BlockedLink label={strings.linkBlocked}>{children as ReactNode}</BlockedLink>;
+      },
     }),
     [strings],
   );
@@ -265,6 +270,15 @@ export function isTrustedLink(
  */
 function toStreamdownTranslations(strings: HiwarStrings): Partial<StreamdownTranslations> {
   return { copyCode: strings.copyCode, copied: strings.copied };
+}
+
+/** A link the sanitizer removed: its text stays, followed by a label in the UI's language (T5.1). */
+function BlockedLink({ children, label }: { children: ReactNode; label: string }) {
+  return (
+    <span data-hiwar="link-blocked" className="text-muted-foreground">
+      {children} <span className="text-xs">({label})</span>
+    </span>
+  );
 }
 
 function BlockedImage({ alt, label }: { alt?: string; label: string }) {

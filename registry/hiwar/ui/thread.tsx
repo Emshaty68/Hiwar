@@ -5,9 +5,10 @@ import { type ReactNode, useCallback, useLayoutEffect, useRef, useState, useSync
 import { useStickToBottom } from 'use-stick-to-bottom';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { pendingApprovals } from '../core/approval';
 import { firstSentence } from '../core/first-sentence';
 import type { HiwarStrings } from '../core/strings';
-import type { HiwarMessage, Locale } from '../core/types';
+import type { HiwarMessage, HiwarToolPart, Locale } from '../core/types';
 import { useHiwar } from './hiwar-provider';
 import { Message } from './message';
 
@@ -164,7 +165,8 @@ export function Thread({
 
 /**
  * What the live region says: nothing while a reply streams, then how it ended: "Reply finished"
- * and the first sentence of its last piece of text, "Reply stopped", or the error. Emptied when
+ * and the first sentence of its last piece of text (then "Approval needed: tool" when the reply ends
+ * on a request), "Reply stopped", or the error. Emptied when
  * the next reply starts, so the same words are announced again. A thread that loads already
  * finished says nothing.
  */
@@ -177,12 +179,12 @@ function useReplyAnnouncement(messages: readonly HiwarMessage[], strings: HiwarS
   // message (react.dev: "Adjusting some state when a prop changes").
   if (streaming !== wasStreaming) {
     setWasStreaming(streaming);
-    setAnnouncement(streaming ? '' : describeEnd(messages.findLast((m) => m.role === 'assistant'), strings, locale));
+    setAnnouncement(streaming ? '' : describeEnd(messages.findLast((m) => m.role === 'assistant'), pendingApprovals(messages), strings, locale));
   }
   return announcement;
 }
 
-function describeEnd(reply: HiwarMessage | undefined, strings: HiwarStrings, locale: Locale): string {
+function describeEnd(reply: HiwarMessage | undefined, waiting: readonly HiwarToolPart[], strings: HiwarStrings, locale: Locale): string {
   if (!reply) return '';
   if (reply.status === 'stopped') return strings.stopped;
   if (reply.status === 'error') return strings.errorGeneric;
@@ -190,7 +192,11 @@ function describeEnd(reply: HiwarMessage | undefined, strings: HiwarStrings, loc
   // in the same message, so what changed is at its end (T3.2).
   const last = reply.parts.findLast((part) => part.type === 'text' && part.text.trim() !== '');
   const sentence = last?.type === 'text' ? firstSentence(last.text, locale) : '';
-  return sentence ? `${strings.replyFinished}: ${sentence}` : strings.replyFinished;
+  const done = sentence ? `${strings.replyFinished}: ${sentence}` : strings.replyFinished;
+  // A request that waits is said with the end of the reply: that is when it arrives (T5.1).
+  if (waiting.length === 0) return done;
+  const pause = /[.!?؟…]$/.test(done) ? ' ' : '. ';
+  return `${done}${pause}${strings.approvalNeeded}: ${waiting.map((tool) => tool.name).join(locale === 'ar' ? '، ' : ', ')}`;
 }
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';

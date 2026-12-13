@@ -65,6 +65,13 @@ describe('createStrings', () => {
     expect(en.editMessage).toBe('Edit your message');
   });
 
+  it('has the words for a blocked link and for a Composer held by an approval request (T5.1)', () => {
+    expect(ar.linkBlocked).toBe('رابط محجوب');
+    expect(en.linkBlocked).toBe('link blocked');
+    expect(ar.answerApprovalFirst).toBe('أجب عن طلب الموافقة أولًا');
+    expect(en.answerApprovalFirst).toBe('Answer the approval request first');
+  });
+
   it('lets apps override strings', () => {
     const custom = createStrings('en', { overrides: { send: 'Ask', sources: (n) => `${n} refs` } });
     expect(custom.send).toBe('Ask');

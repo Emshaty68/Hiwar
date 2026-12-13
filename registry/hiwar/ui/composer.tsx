@@ -55,6 +55,12 @@ export interface ComposerProps {
    * and Enter adds a line, so only Send sends. Without Enter-to-send, Ctrl+Enter or Cmd+Enter still sends.
    */
   enterToSend?: EnterToSend;
+  /**
+   * An approval request is waiting for an answer (`hasPendingApproval(messages)`). Typing still works, but
+   * Send and Enter are held, and a line says why: a new question would leave the request without its
+   * buttons (T5.1).
+   */
+  awaitingApproval?: boolean;
   /** Text already in the box when it first renders. */
   defaultValue?: string;
   /** Default: the `composerPlaceholder` string. It is also the box's accessible name. */
@@ -74,6 +80,7 @@ export function Composer({
   onSend,
   onStop,
   enterToSend: enterOption = 'auto',
+  awaitingApproval = false,
   attachments: attachmentOption = false,
   defaultValue = '',
   placeholder,
@@ -107,7 +114,7 @@ export function Composer({
   useAutoGrow(textareaRef, value);
 
   const send = () => {
-    if (streaming || (!text && sendable.length === 0)) return;
+    if (streaming || awaitingApproval || (!text && sendable.length === 0)) return;
     if (sendable.length > 0) onSend(text, sendable);
     else onSend(text);
     setValue('');
@@ -231,7 +238,7 @@ export function Composer({
         rows={1}
         placeholder={label}
         aria-label={label}
-        aria-describedby={streaming || !enterToSend ? undefined : hintId}
+        aria-describedby={streaming || (!enterToSend && !awaitingApproval) ? undefined : hintId}
         enterKeyHint={enterToSend ? 'send' : 'enter'}
         autoFocus={autoFocus}
         className="field-sizing-content max-h-48 min-h-6 w-full resize-none bg-transparent px-1 text-start text-[15px] leading-6 outline-none placeholder:text-muted-foreground"
@@ -276,16 +283,22 @@ export function Composer({
         ) : (
           <>
             {/* Keyboard help: hidden when the box is narrow, and when Enter doesn't send. */}
-            {enterToSend && (
-              <p id={hintId} className="hidden text-xs leading-4 text-muted-foreground @sm:block">
-                {strings.enterToSend}
+            {awaitingApproval ? (
+              <p id={hintId} data-hiwar="composer-hold" className="min-w-0 text-xs leading-4 text-muted-foreground">
+                {strings.answerApprovalFirst}
               </p>
+            ) : (
+              enterToSend && (
+                <p id={hintId} className="hidden text-xs leading-4 text-muted-foreground @sm:block">
+                  {strings.enterToSend}
+                </p>
+              )
             )}
             <Button
               ref={keepFocusInComposer}
               type="submit"
               size="icon"
-              disabled={!text && sendable.length === 0}
+              disabled={awaitingApproval || (!text && sendable.length === 0)}
               aria-label={strings.send}
               className="size-[34px] rounded-full"
             >
