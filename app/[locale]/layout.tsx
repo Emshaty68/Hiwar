@@ -4,6 +4,7 @@ import { dirFor, isLocale, locales } from '@/lib/locales';
 import { fontVariables } from '../fonts';
 import '../globals.css';
 import { THEME_SCRIPT } from './theme';
+import { ThemeKeeper } from './theme-keeper';
 
 export const metadata: Metadata = {
   title: 'Hiwar · حوار',
@@ -37,7 +38,10 @@ export default async function RootLayout({ children, params }: LayoutProps<'/[lo
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body>{children}</body>
+      <body>
+        <ThemeKeeper />
+        {children}
+      </body>
     </html>
   );
 }
