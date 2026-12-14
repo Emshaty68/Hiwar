@@ -86,6 +86,32 @@ for (const c of pages) {
       await expect(announcer).toHaveText(`${strings.replyFinished}: دالة التنظيف هي الدالة التي تُرجعها من useEffect.`);
     });
 
+    test('keeps following when content above the view changes height', async ({ page }) => {
+      await openStory(page, 'hiwar-thread--conversation', c);
+      const scroller = page.getByRole('region', { name: strings.conversation });
+      const spacer = (where: 'prepend' | 'append') =>
+        scroller.evaluate((el, method) => {
+          const div = document.createElement('div');
+          div.dataset.spacer = method;
+          div.style.cssText = 'height: 200px; flex-shrink: 0';
+          el.firstElementChild![method](div);
+        }, where);
+      await spacer('prepend');
+      await expect.poll(() => distanceFromBottom(scroller)).toBeLessThan(AT_BOTTOM_PX);
+
+      // Both in one frame: the total height stays the same, so only the browser's scroll anchoring
+      // could move the view. It did in CI when fonts and highlighted code arrived mid-stream, and
+      // the thread took that for the user scrolling up.
+      await scroller.evaluate((el) => {
+        const content = el.firstElementChild!;
+        const div = content.querySelector<HTMLElement>('[data-spacer="prepend"]')!;
+        content.append(div);
+      });
+      await page.waitForTimeout(500);
+      expect(await distanceFromBottom(scroller)).toBeLessThan(AT_BOTTOM_PX);
+      await expect(page.getByRole('button', { name: strings.jumpToLatest })).toBeHidden();
+    });
+
     test('stops following the stream once the user scrolls up', async ({ page }) => {
       await openStory(page, 'hiwar-thread--streaming', c);
       const scroller = page.getByRole('region', { name: strings.conversation });
