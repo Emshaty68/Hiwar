@@ -19,7 +19,7 @@ for (const locale of ['ar', 'en'] as const) {
             (window as unknown as { __darkAtLoad: boolean }).__darkAtLoad = document.documentElement.classList.contains('dark');
           });
         });
-        await page.goto(`/${locale}`);
+        await page.goto(`/${locale}/demo`);
         expect(await page.evaluate(() => (window as unknown as { __darkAtLoad: boolean }).__darkAtLoad)).toBe(dark);
         expect(await isDark(page)).toBe(dark);
         await expect(page.getByRole('button', { name: switchName[locale] })).toHaveAttribute('aria-pressed', String(dark));
@@ -30,7 +30,7 @@ for (const locale of ['ar', 'en'] as const) {
     test('the switch overrides the OS, keeps one name, and the choice survives a reload', async ({ browser }) => {
       const context = await browser.newContext({ colorScheme: 'light' });
       const page = await context.newPage();
-      await page.goto(`/${locale}`);
+      await page.goto(`/${locale}/demo`);
       const toggle = page.getByRole('button', { name: switchName[locale] });
       await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 
@@ -51,7 +51,7 @@ for (const locale of ['ar', 'en'] as const) {
 
       const dark = await browser.newContext({ colorScheme: 'dark' });
       const darkPage = await dark.newPage();
-      await darkPage.goto(`/${locale}`);
+      await darkPage.goto(`/${locale}/demo`);
       await darkPage.getByRole('button', { name: switchName[locale] }).click(); // dark OS: now light
       expect(await isDark(darkPage)).toBe(false);
       await darkPage.reload();
@@ -62,7 +62,7 @@ for (const locale of ['ar', 'en'] as const) {
     test('with no saved choice the page follows the OS while it is open', async ({ browser }) => {
       const context = await browser.newContext({ colorScheme: 'light' });
       const page = await context.newPage();
-      await page.goto(`/${locale}`);
+      await page.goto(`/${locale}/demo`);
       expect(await isDark(page)).toBe(false);
       // The page listens for the change once React has hydrated it.
       await page.waitForLoadState('networkidle');
@@ -75,7 +75,7 @@ for (const locale of ['ar', 'en'] as const) {
     test('the dark page has no axe violations, empty and after a reply', async ({ browser }) => {
       const context = await browser.newContext({ colorScheme: 'dark' });
       const page = await context.newPage();
-      await page.goto(`/${locale}`);
+      await page.goto(`/${locale}/demo`);
       expect(await isDark(page)).toBe(true);
       const empty = await new AxeBuilder({ page }).analyze();
       expect(empty.violations.map((v) => v.id)).toEqual([]);

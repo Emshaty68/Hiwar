@@ -118,7 +118,7 @@ for (const locale of locales) {
   test.describe(`/${locale}`, () => {
     test(`axe finds no violations with each scenario's reply on screen`, async ({ page }) => {
       test.setTimeout(300_000);
-      await page.goto(`/${locale}`);
+      await page.goto(`/${locale}/demo`);
       const d = demo(page, locale);
       const violations: string[] = [];
       violations.push(...(await violationsOf(page)).map((v) => `empty: ${v}`));
@@ -132,7 +132,7 @@ for (const locale of locales) {
 
     test('Send is held while an approval request waits, the request is announced, and Approve releases it', async ({ page }) => {
       const { id, tool } = approval[locale];
-      await page.goto(`/${locale}`);
+      await page.goto(`/${locale}/demo`);
       const d = demo(page, locale);
       await d.choose(id);
       await d.ask(1);
@@ -159,12 +159,13 @@ for (const locale of locales) {
     });
 
     test('Tab walks the whole page once, in reading order, and every stop shows that it has focus', async ({ page }) => {
-      await page.goto(`/${locale}`);
+      await page.goto(`/${locale}/demo`);
       await noTransitions(page);
       const d = demo(page, locale);
 
       const fresh = await walkByTab(page);
       expect(fresh.map((s) => s.name)).toEqual([
+        locale === 'ar' ? 'حوار' : 'Hiwar',
         pickerLabel[locale],
         locale === 'ar' ? 'English' : 'العربية',
         themeLabel[locale],
@@ -198,7 +199,7 @@ for (const locale of locales) {
     });
 
     test('a conversation by keyboard alone: ask, Retry, Edit and send, Edit and Escape', async ({ page }) => {
-      await page.goto(`/${locale}`);
+      await page.goto(`/${locale}/demo`);
       await noTransitions(page);
       const d = demo(page, locale);
       const requests: string[] = [];
@@ -239,7 +240,7 @@ for (const locale of locales) {
 
     test('an approval request is answered by keyboard, and focus lands on the answer', async ({ page }) => {
       const { id } = approval[locale];
-      await page.goto(`/${locale}`);
+      await page.goto(`/${locale}/demo`);
       await noTransitions(page);
       const d = demo(page, locale);
       await d.choose(id);
@@ -256,7 +257,7 @@ for (const locale of locales) {
 
     test("every control has a name, and each label the kit writes is in the page's language", async ({ page }) => {
       test.setTimeout(300_000);
-      await page.goto(`/${locale}`);
+      await page.goto(`/${locale}/demo`);
       const d = demo(page, locale);
       const unnamed: string[] = [];
       const wrongLanguage: string[] = [];

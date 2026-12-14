@@ -81,7 +81,7 @@ async function choose(id, label) {
 const stopButton = (name) => page.getByRole('button', { name, exact: true });
 
 // 0–4 s: title card over the empty Arabic demo.
-await page.goto(`${base}/ar`);
+await page.goto(`${base}/ar/demo`);
 await page.waitForLoadState('networkidle');
 await page.mouse.move(640, 400);
 const offset = (Date.now() - started) / 1000; // the blank page before this is trimmed off

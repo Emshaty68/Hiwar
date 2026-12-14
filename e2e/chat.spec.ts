@@ -61,7 +61,7 @@ const distanceFromBottom = (scroller: Locator) =>
 
 for (const p of pages) {
   test(`/${p.locale}: Enter sends the scenario's question; the reply streams, then completes`, async ({ page }) => {
-    await page.goto(`/${p.locale}`);
+    await page.goto(`/${p.locale}/demo`);
     const d = demo(page, p.locale);
     const fixture = fixtures[p.scenario];
     await expect(page.getByRole('combobox', { name: p.pickerLabel })).toHaveValue(p.scenario);
@@ -83,7 +83,7 @@ for (const p of pages) {
   });
 
   test(`/${p.locale}: Stop mid-stream leaves the reply "stopped"; the next reply still completes`, async ({ page }) => {
-    await page.goto(`/${p.locale}`);
+    await page.goto(`/${p.locale}/demo`);
     const d = demo(page, p.locale);
     await d.box.press('Enter');
     const first = d.replies.first();
@@ -105,7 +105,7 @@ for (const p of pages) {
   });
 
   test(`/${p.locale}: axe finds no violations, before and after a reply`, async ({ page }) => {
-    await page.goto(`/${p.locale}`);
+    await page.goto(`/${p.locale}/demo`);
     const d = demo(page, p.locale);
     const violations: string[] = [];
     const check = async (label: string) => {
@@ -122,7 +122,7 @@ for (const p of pages) {
 }
 
 test('/ar: a failed reply stays failed; Retry, under the latest reply only, gets the whole reply', async ({ page }) => {
-  await page.goto('/ar');
+  await page.goto('/ar/demo');
   const d = demo(page, 'ar');
   const { prompt, reply, retry } = fixtures['ar-error'];
   await page.getByRole('combobox', { name: 'السيناريو' }).selectOption('ar-error');
@@ -154,7 +154,7 @@ test('/ar: a failed reply stays failed; Retry, under the latest reply only, gets
 });
 
 test('/en: Retry after Stop gets the whole reply, in place of the stopped one', async ({ page }) => {
-  await page.goto('/en');
+  await page.goto('/en/demo');
   const d = demo(page, 'en');
   const { firstSentence: opening, lastLine } = pages[1]!;
   await d.box.press('Enter');
@@ -173,7 +173,7 @@ test.describe('the clipboard', () => {
   test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
   test('/ar: Copy puts the reply’s markdown on the clipboard, its sources listed at the end', async ({ page }) => {
-    await page.goto('/ar');
+    await page.goto('/ar/demo');
     const d = demo(page, 'ar');
     await page.getByRole('combobox', { name: 'السيناريو' }).selectOption('ar-citations');
     await d.box.press('Enter');
@@ -193,7 +193,7 @@ test.describe('a short window', () => {
   test.use({ viewport: { width: 1280, height: 600 } });
 
   test('/ar: scrolling up while a reply streams stops the thread from following it', async ({ page }) => {
-    await page.goto('/ar');
+    await page.goto('/ar/demo');
     const d = demo(page, 'ar');
     const jump = page.getByRole('button', { name: d.strings.jumpToLatest });
     await d.box.press('Enter');
@@ -221,7 +221,7 @@ test('/en: picking another scenario stops the reply and starts a new conversatio
     const url = new URL(request.url());
     if (url.pathname === '/api/chat') aborted.push(url.searchParams.get('scenario') ?? '');
   });
-  await page.goto('/en');
+  await page.goto('/en/demo');
   const d = demo(page, 'en');
   await d.box.press('Enter');
   await expect(d.replies).toHaveAttribute('data-status', 'streaming');
@@ -239,16 +239,16 @@ test('/en: picking another scenario stops the reply and starts a new conversatio
   await expect(d.replies.locator('[data-streamdown="code-block"]')).toHaveCSS('direction', 'ltr');
 });
 
-test('the language link switches between /ar and /en', async ({ page }) => {
-  await page.goto('/ar');
+test('the language link switches between /ar/demo and /en/demo', async ({ page }) => {
+  await page.goto('/ar/demo');
   await page.getByRole('link', { name: 'English' }).click();
-  await expect(page).toHaveURL(/\/en$/);
+  await expect(page).toHaveURL(/\/en\/demo$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hiwar');
 
   await page.getByRole('link', { name: 'العربية' }).click();
-  await expect(page).toHaveURL(/\/ar$/);
+  await expect(page).toHaveURL(/\/ar\/demo$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 });
