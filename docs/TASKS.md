@@ -283,7 +283,7 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 - **Not covered:** an item installed on its own (all 16 are in the chain of the three, so all 16 are built, but only together; the unit test checks each one's imports); a consumer on Windows or with npm/yarn (the job uses pnpm on Linux); the scratch app uses the newest `create-next-app`, so a release that breaks it fails CI without any change here.
 
 
-### T5.3 Ship · M ✅ built 2026-12-13 (the live deploy and the video are the owner's)
+### T5.3 Ship · M ✅ done 2026-12-14 (deployed by the owner; video recorded)
 - Deploy demo and Storybook; README (problem, how Hiwar differs from AI Elements and assistant-ui, architecture diagram, install, screenshots in both languages, numbers: test count, axe 0); 60-second video. **Tests:** link check in CI. Depends on T5.1, T5.2.
 - **From T1.7:** the demo page is light only, while the Figma's English screen is dark. Add the dark theme (`.dark` on `<html>`, from the OS setting or a switch).
 - **Built:**
@@ -300,10 +300,10 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
   - Mutation check: 11 deliberate bugs (the head script ignoring the saved choice or inverting the OS; the link checker not skipping code, treating 500 as broken, not checking anchors, checking localhost; a broken README link and anchor; no head script, a choice not saved, a wrong switch name) and the missing `/storybook` redirect against `deploy:check`. All caught.
   - Totals: unit 891 (three runs), e2e 263 (255 before, 8 new).
 - **Deployed 2026-12-14** at https://hiwar-mu.vercel.app by the owner. Checked then: `/`, `/ar`, `/en`, a streamed reply from `/api/chat`, `/r/*.json` (16 items), `/storybook/` with a story rendering, and `shadcn add` of thread, composer and ai-sdk-adapter from the live registry into a fresh Next.js app, which built. The README links the site, so the CI `links` job checks it.
-- **Not done:** the 60-second video. Not covered: a real Vercel build (the same commands run in CI on Linux), and the switch on a real phone.
+- **Video (2026-12-14):** 52 s, recorded from the live site by `scripts/record-demo.mjs` (Playwright with captions and a drawn cursor, ffmpeg to MP4) into `public/demo/hiwar-demo.mp4`, so the deploy serves it too; linked from the README with a poster frame; shot list in `docs/DEMO-VIDEO.md`. No voice-over. Not covered: a real Vercel build (the same commands run in CI on Linux), and the switch on a real phone.
 
 ---
 
 ## Next task
 
-**M0 is complete** (T0.1–T0.4); **T1.1–T1.7** are done, including T1.7's deploy (2026-12-14). **M2 is complete** (T2.1–T2.4). With Retry from T2.4, M1's exit criteria are met. D16, from T2.3, waits for review. **M3 is complete** (T3.1 ToolCallCard, T3.2 ApprovalCard and approval flow). **M4 is complete**: T4.1 (Edit and resend), T4.2 (Attachments) and T4.3 (Mobile layout) are built. T5.1, T5.2 and T5.3 are built. What is left is the owner's: record the video.
+**M0 is complete** (T0.1–T0.4); **T1.1–T1.7** are done, including T1.7's deploy (2026-12-14). **M2 is complete** (T2.1–T2.4). With Retry from T2.4, M1's exit criteria are met. D16, from T2.3, waits for review. **M3 is complete** (T3.1 ToolCallCard, T3.2 ApprovalCard and approval flow). **M4 is complete**: T4.1 (Edit and resend), T4.2 (Attachments) and T4.3 (Mobile layout) are built. T5.1, T5.2 and T5.3 are built. Every planned task is done.

@@ -9,6 +9,10 @@ An Arabic-first kit of React components for AI chat interfaces: streaming answer
 
 > **Live demo:** [hiwar-mu.vercel.app](https://hiwar-mu.vercel.app) · [Arabic](https://hiwar-mu.vercel.app/ar) · [English](https://hiwar-mu.vercel.app/en) · [Storybook](https://hiwar-mu.vercel.app/storybook/) · [Registry](https://hiwar-mu.vercel.app/r/registry.json)
 
+[![The demo video: an Arabic approval request, with the caption "A tool call can wait for a person's approval"](docs/images/demo-video-poster.png)](public/demo/hiwar-demo.mp4)
+
+▶ **[Watch the 52-second demo](public/demo/hiwar-demo.mp4)**: Arabic replies streaming with sources, a table with Stop and Retry, an approval request, English with a failed tool call, and the dark theme. [Shot list](docs/DEMO-VIDEO.md).
+
 ## The problem
 
 Chat UIs are built LTR-first. In Arabic they break in small, constant ways: a line that mixes Arabic and English reorders wrongly, punctuation and numbers land on the wrong side, a code block inherits RTL, lists and tables flip in odd ways, and half-streamed markdown flickers. Each is easy to fix once; a chat UI needs all of them fixed together, while the text is still arriving.
@@ -116,6 +120,7 @@ As of T5.3 (2026-12-13):
 | `pnpm registry:build` | Writes the registry JSON to `public/r` |
 | `pnpm registry:check` | Installs three items into a fresh Next.js app and builds it (what the CI job `registry` runs) |
 | `pnpm links` | Checks every link in the README and `docs/` (CI job `links`) |
+| `pnpm demo:video` | Records the demo video from the live site into `public/demo/` (needs ffmpeg; [docs/DEMO-VIDEO.md](docs/DEMO-VIDEO.md)) |
 | `pnpm screenshots` | Retakes the README's screenshots from a running demo (`pnpm build && pnpm start` first) |
 
 ## Deploying
