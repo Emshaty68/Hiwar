@@ -7,7 +7,7 @@ An Arabic-first kit of React components for AI chat interfaces: streaming answer
 | **العربية** | ![An Arabic reply with citations](docs/images/demo-ar-light.png) | ![An Arabic approval request](docs/images/demo-ar-dark.png) |
 | **English** | ![An English approval request](docs/images/demo-en-light.png) | ![An English tool call that fails](docs/images/demo-en-dark.png) |
 
-> **Live demo:** not deployed yet. Connecting the repo to Vercel does it, and [Deploying](#deploying) says how. Until then: `pnpm dev`.
+> **Live demo:** [hiwar-mu.vercel.app](https://hiwar-mu.vercel.app) · [Arabic](https://hiwar-mu.vercel.app/ar) · [English](https://hiwar-mu.vercel.app/en) · [Storybook](https://hiwar-mu.vercel.app/storybook/) · [Registry](https://hiwar-mu.vercel.app/r/registry.json)
 
 ## The problem
 
@@ -43,7 +43,7 @@ Hiwar is a shadcn registry, not an npm package: you copy the components into you
 Add the registry once to `components.json`, then install by name:
 
 ```json
-"registries": { "@hiwar": "https://<your-demo-domain>/r/{name}.json" }
+"registries": { "@hiwar": "https://hiwar-mu.vercel.app/r/{name}.json" }
 ```
 
 ```bash
@@ -126,7 +126,7 @@ The demo, the registry and Storybook are one Vercel project:
 2. That command builds the registry into `/r`, Storybook into `/storybook`, and the demo.
 3. The demo is then at `/`, the registry at `/r/<item>.json` and Storybook at `/storybook`. `pnpm deploy:check` (CI job `deploy`) checks all three after a build.
 
-Then put the live address in the install snippet above, in place of `<your-demo-domain>`.
+It is deployed at [hiwar-mu.vercel.app](https://hiwar-mu.vercel.app).
 
 ## Docs
 
