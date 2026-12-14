@@ -51,8 +51,12 @@ test.describe('home page', () => {
 
   test('the demo leads back home through its title', async ({ page }) => {
     await page.goto('/en/demo');
-    await page.getByRole('heading', { level: 1 }).getByRole('link', { name: 'Hiwar' }).click();
-    await expect(page).toHaveURL(/\/en$/);
+    const [home] = await Promise.all([
+      page.waitForEvent('popup'),
+      page.getByRole('heading', { level: 1 }).getByRole('link', { name: 'Hiwar' }).click(),
+    ]);
+    await expect(home).toHaveURL(/\/en$/);
+    await expect(page).toHaveURL(/\/en\/demo$/);
   });
 });
 
@@ -79,6 +83,52 @@ test.describe('docs', () => {
   test('code is left to right inside the page', async ({ page }) => {
     await page.goto('/en/docs');
     await expect(page.locator('pre').first()).toHaveAttribute('dir', 'ltr');
+  });
+});
+
+test.describe('links', () => {
+  test('every link on the site opens in a new tab', async ({ page }) => {
+    for (const path of ['/ar', '/en', '/ar/demo', '/en/demo', ...docsPages.map(([docsPath]) => docsPath)]) {
+      await page.goto(path);
+      await expect(page.locator('a[href]').first()).toBeVisible();
+      await expect(page.locator('a[href]:not([target="_blank"][rel~="noreferrer"])'), path).toHaveCount(0);
+    }
+  });
+});
+
+test.describe('theme', () => {
+  test.use({ colorScheme: 'dark' });
+  const dark = /\bdark\b/;
+
+  test('does not change with the language, the page or a refresh; a choice reaches every tab', async ({ page }) => {
+    await page.goto('/ar');
+    await expect(page.locator('html')).toHaveClass(dark);
+    const [english] = await Promise.all([
+      page.waitForEvent('popup'),
+      page.getByRole('navigation', { name: 'الموقع' }).getByRole('link', { name: 'English' }).click(),
+    ]);
+    await expect(english.locator('html')).toHaveClass(dark);
+    await english.reload();
+    await expect(english.locator('html')).toHaveClass(dark);
+
+    await english.getByRole('button', { name: 'Dark theme' }).click();
+    await expect(english.locator('html')).not.toHaveClass(dark);
+    // The first tab hears of it without a refresh.
+    await expect(page.locator('html')).not.toHaveClass(dark);
+    for (const path of ['/ar', '/en/docs', '/en/demo', '/ar/demo']) {
+      await page.goto(path);
+      await expect(page.locator('html'), path).not.toHaveClass(dark);
+    }
+  });
+
+  test('stays when the language changes without a page load', async ({ page }) => {
+    await page.goto('/ar');
+    await page.getByRole('button', { name: 'الوضع الداكن' }).click();
+    await page.getByRole('button', { name: 'الوضع الداكن' }).click();
+    // Links open new tabs, so ask Next's router: the layout remounts <html>, which is what lost the theme.
+    await page.evaluate(() => (window as unknown as { next: { router: { push(href: string): void } } }).next.router.push('/en'));
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('html')).toHaveClass(dark);
   });
 });
 

@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { UIMessage } from 'ai';
 import { fixtures, type ScenarioId } from '@/fixtures';
@@ -10,6 +9,7 @@ import { toHiwar } from '@/registry/hiwar/adapters/ai-sdk/to-hiwar';
 import type { HiwarMessage } from '@/registry/hiwar/core/types';
 import { HomePreview } from './home-preview';
 import { Code, GITHUB_URL, SiteHeader } from './site-header';
+import { NEW_TAB, NewTabLink } from './new-tab-link';
 
 const INSTALL = 'npx shadcn@latest add @hiwar/thread @hiwar/composer @hiwar/ai-sdk-adapter';
 
@@ -92,19 +92,19 @@ export default async function HomePage({ params }: PageProps<'/[locale]'>) {
           <p className="text-xl leading-relaxed font-medium">{text.tagline}</p>
           <p className="text-muted-foreground">{text.lead}</p>
           <div className="flex flex-wrap gap-3">
-            <Link
+            <NewTabLink
               href={`/${locale}/demo`}
               className="rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               {text.demo}
-            </Link>
-            <Link
+            </NewTabLink>
+            <NewTabLink
               href="/en/docs"
               hrefLang="en"
               className="rounded-full border border-input px-5 py-2 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               {text.docs}
-            </Link>
+            </NewTabLink>
           </div>
           <div className="flex flex-col gap-2">
             <h2 className="text-sm font-semibold">{text.installLabel}</h2>
@@ -155,10 +155,10 @@ export default async function HomePage({ params }: PageProps<'/[locale]'>) {
           <span>
             {text.footer} · <span dir="ltr">v{pkg.version}</span>
           </span>
-          <a href={`${GITHUB_URL}/blob/main/LICENSE`} className="underline underline-offset-4 hover:text-foreground">
+          <a href={`${GITHUB_URL}/blob/main/LICENSE`} {...NEW_TAB} className="underline underline-offset-4 hover:text-foreground">
             LICENSE
           </a>
-          <a href="/r/registry.json" className="underline underline-offset-4 hover:text-foreground">
+          <a href="/r/registry.json" {...NEW_TAB} className="underline underline-offset-4 hover:text-foreground">
             registry.json
           </a>
         </div>

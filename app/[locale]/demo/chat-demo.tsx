@@ -1,7 +1,6 @@
 'use client';
 
 import { ChevronDownIcon, SparkleIcon } from 'lucide-react';
-import Link from 'next/link';
 import { type ReactNode, useId, useState } from 'react';
 import type { Locale } from '@/lib/locales';
 import { hasPendingApproval } from '@/registry/hiwar/core/approval';
@@ -10,6 +9,7 @@ import { Composer } from '@/registry/hiwar/ui/composer';
 import { HiwarProvider } from '@/registry/hiwar/ui/hiwar-provider';
 import { Thread } from '@/registry/hiwar/ui/thread';
 import { ThemeSwitch } from '../theme-switch';
+import { NewTabLink } from '../new-tab-link';
 
 /** What the picker needs from a fixture. The reply stays on the server and streams from /api/chat. */
 export interface Scenario {
@@ -66,9 +66,9 @@ export function ChatDemo({ locale, scenarios }: { locale: Locale; scenarios: rea
             </span>
             <h1 className="text-base leading-6 font-semibold">
               {/* The kit's name leads back to the home page (R3). */}
-              <Link href={`/${locale}`} className="rounded-sm outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
+              <NewTabLink href={`/${locale}`} className="rounded-sm outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
                 {text.title}
-              </Link>
+              </NewTabLink>
             </h1>
             <p className="text-xs leading-4 text-muted-foreground max-sm:hidden">{text.subtitle}</p>
           </div>
@@ -99,14 +99,14 @@ export function ChatDemo({ locale, scenarios }: { locale: Locale; scenarios: rea
             <p id={hintId} hidden>
               {text.scenarioHint}
             </p>
-            <Link
+            <NewTabLink
               href={`/${text.otherLocale.locale}/demo`}
               hrefLang={text.otherLocale.locale}
               lang={text.otherLocale.locale}
               className="shrink-0 rounded-full border border-input px-3 py-1 text-[13px] leading-5 font-medium outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               {text.otherLocale.name}
-            </Link>
+            </NewTabLink>
             <ThemeSwitch locale={locale} />
           </div>
         </header>

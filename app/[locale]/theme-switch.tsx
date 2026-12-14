@@ -3,7 +3,7 @@
 import { MoonIcon, SunIcon } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import type { Locale } from '@/lib/locales';
-import { THEME_KEY } from './theme';
+import { applyTheme, THEME_KEY } from './theme';
 
 const label = { ar: 'الوضع الداكن', en: 'Dark theme' } as const;
 
@@ -12,24 +12,16 @@ function subscribe(onChange: () => void) {
   const observer = new MutationObserver(onChange);
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
-  // With no saved choice the page follows the OS, also while it is open.
+  // With no saved choice the page follows the OS, also while it is open. Links open new tabs, so a
+  // choice made in one tab has to reach the others.
   const media = matchMedia('(prefers-color-scheme: dark)');
-  const follow = () => {
-    if (!readSaved()) document.documentElement.classList.toggle('dark', media.matches);
-  };
-  media.addEventListener('change', follow);
+  media.addEventListener('change', applyTheme);
+  window.addEventListener('storage', applyTheme);
   return () => {
     observer.disconnect();
-    media.removeEventListener('change', follow);
+    media.removeEventListener('change', applyTheme);
+    window.removeEventListener('storage', applyTheme);
   };
-}
-
-function readSaved(): string | null {
-  try {
-    return localStorage.getItem(THEME_KEY);
-  } catch {
-    return null;
-  }
 }
 
 const isDark = () => document.documentElement.classList.contains('dark');
