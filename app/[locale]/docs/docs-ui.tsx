@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { NEW_TAB } from '../new-tab-link';
+import { externalLinkProps } from '../external-link';
 
 /** The docs' pages and their order (R3). The sidebar and the "Next" links read it. */
 export const docsPages = [
@@ -45,7 +45,7 @@ export function C({ children }: { children: ReactNode }) {
 
 export function A({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} {...NEW_TAB} className="font-medium text-primary underline underline-offset-4 hover:no-underline">
+    <a href={href} {...externalLinkProps(href)} className="font-medium text-primary underline underline-offset-4 hover:no-underline">
       {children}
     </a>
   );

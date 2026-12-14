@@ -239,21 +239,16 @@ test('/en: picking another scenario stops the reply and starts a new conversatio
   await expect(d.replies.locator('[data-streamdown="code-block"]')).toHaveCSS('direction', 'ltr');
 });
 
-test('the language link opens the other language of the demo in a new tab', async ({ page }) => {
-  const follow = async (from: typeof page, name: string) => {
-    const [tab] = await Promise.all([from.waitForEvent('popup'), from.getByRole('link', { name }).click()]);
-    return tab;
-  };
+test('the language link switches between /ar/demo and /en/demo', async ({ page }) => {
   await page.goto('/ar/demo');
-  const english = await follow(page, 'English');
-  await expect(english).toHaveURL(/\/en\/demo$/);
-  await expect(english.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(english.locator('html')).toHaveAttribute('dir', 'ltr');
-  await expect(english.getByRole('heading', { level: 1 })).toHaveText('Hiwar');
-  await expect(page).toHaveURL(/\/ar\/demo$/);
+  await page.getByRole('link', { name: 'English' }).click();
+  await expect(page).toHaveURL(/\/en\/demo$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hiwar');
 
-  const arabic = await follow(english, 'العربية');
-  await expect(arabic).toHaveURL(/\/ar\/demo$/);
-  await expect(arabic.locator('html')).toHaveAttribute('lang', 'ar');
-  await expect(arabic.locator('html')).toHaveAttribute('dir', 'rtl');
+  await page.getByRole('link', { name: 'العربية' }).click();
+  await expect(page).toHaveURL(/\/ar\/demo$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 });
