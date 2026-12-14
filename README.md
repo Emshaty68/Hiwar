@@ -7,7 +7,7 @@ An Arabic-first kit of React components for AI chat interfaces: streaming answer
 | **العربية** | ![An Arabic reply with citations](docs/images/demo-ar-light.png) | ![An Arabic approval request](docs/images/demo-ar-dark.png) |
 | **English** | ![An English approval request](docs/images/demo-en-light.png) | ![An English tool call that fails](docs/images/demo-en-dark.png) |
 
-> **Live demo:** [hiwar-mu.vercel.app](https://hiwar-mu.vercel.app) · [Arabic](https://hiwar-mu.vercel.app/ar) · [English](https://hiwar-mu.vercel.app/en) · [Storybook](https://hiwar-mu.vercel.app/storybook/) · [Registry](https://hiwar-mu.vercel.app/r/registry.json)
+> **Site:** [hiwar-mu.vercel.app](https://hiwar-mu.vercel.app) · **Demo:** [Arabic](https://hiwar-mu.vercel.app/ar/demo), [English](https://hiwar-mu.vercel.app/en/demo) · [Docs](https://hiwar-mu.vercel.app/en/docs) · [Storybook](https://hiwar-mu.vercel.app/storybook/) · [Registry](https://hiwar-mu.vercel.app/r/registry.json) · **v0.3.0**, [MIT](LICENSE)
 
 [![The demo video: an Arabic approval request, with the caption "A tool call can wait for a person's approval"](docs/images/demo-video-poster.png)](public/demo/hiwar-demo.mp4)
 
@@ -21,7 +21,7 @@ Hiwar is that, done once and tested in both directions.
 
 ## What it does
 
-- **Direction per block.** The page has one direction; each paragraph, list and table takes its own from what it says (`dir="auto"`, CSS logical properties). Code is always left-to-right.
+- **Direction per block.** The page has one direction; each paragraph, list item, heading and quote takes its own from the majority of its letters, and a table keeps one direction while isolating cells that run the other way. Layout uses CSS logical properties. Code is always left-to-right.
 - **Streaming that holds still.** Half-arrived markdown is repaired or held back until it is whole: an open code fence closes itself, a table appears once its header is complete, and a citation or link still being typed waits for its end. The page does not flicker.
 - **Parts, not just text.** Tool calls (running, done, failed, with Retry), approval requests (approve or reject, and the reply goes on), numbered citations with previews and a sources list, files attached by picker, paste or drop.
 - **Arabic and English built in.** Every string, label and announcement exists in both (`core/strings.ts`), and the live region announces a finished reply in the page's language.
@@ -29,20 +29,35 @@ Hiwar is that, done once and tested in both directions.
 - **Phones.** A 375 px layout with safe areas, and Enter adds a line on a touch screen.
 - **Backend-agnostic.** The components take Hiwar's own small message types. A small adapter (`adapters/ai-sdk`) maps the AI SDK's `useChat` into them; a NestJS SSE stream would map into the same types.
 
-## How it differs from AI Elements and assistant-ui
+## How it compares with shadcn/ui and assistant-ui
 
-Both exist and are good, and Hiwar does not replace them. [AI Elements](https://elements.ai-sdk.dev/) is Vercel's component library for AI SDK apps, installed from a shadcn registry. [assistant-ui](https://www.assistant-ui.com/docs/rtl) documents RTL support, built on logical Tailwind classes and a direction provider.
+Both are broader than Hiwar, and Hiwar doesn't try to replace them:
+- [shadcn/ui](https://ui.shadcn.com/docs/ai-elements) now has chat components (Message Scroller, Message, Bubble, Trace, Code Block) and 21 AI Elements patterns.
+- [assistant-ui](https://www.assistant-ui.com/) has a runtime for many backends and platforms, with thread history, voice and generative UI.
 
-What Hiwar does differently:
+Both handle **layout** direction: logical classes that mirror under `dir="rtl"`. assistant-ui's [RTL guide](https://www.assistant-ui.com/docs/guides/rtl) says text that mixes Arabic and English "relies on the browser's bidi algorithm", and suggests pinning spans yourself.
 
-- **Arabic first, not Arabic supported.** Direction is decided per block from the content, strings and announcements ship in Arabic, and the type scale gives Arabic the line height it needs. Hiwar was designed in Arabic and checked in English, not the other way round.
-- **Props in, callbacks out.** The components import no AI SDK. Only `adapters/ai-sdk` does, and a lint rule enforces it.
-- **Recorded streams as fixtures.** Thirteen scripted conversations (plain, code, a table, citations, a failing tool, an approval, an unclosed fence…) drive the demo, Storybook, the unit tests and the screenshots. Nothing in CI calls a model.
-- **The checks are the product.** Both directions are tested for every behaviour, and the accessibility checks run over every story, so a new component cannot quietly skip them.
+That **content** is what Hiwar is for:
+- each block's direction comes from its own text, while it streams
+- code stays left to right
+- interface strings and screen-reader announcements ship in Arabic
+- the typography is made for Arabic
+- tests prove all of it in both directions
+
+What Hiwar doesn't have:
+- reasoning views, suggestions, model selection, thread history, voice
+- Base UI or React Aria
+- platforms other than React on the web
+
+The full comparison is in [docs/COMPETITORS.md](docs/COMPETITORS.md).
+
+## Status
+
+**v0.3.0** is the first public release ([changelog](CHANGELOG.md)). It is a small, finished kit, maintained lightly. It doesn't follow a product roadmap: ideas for later are in [docs/BACKLOG.md](docs/BACKLOG.md), and they depend on real use. Issues and pull requests are welcome.
 
 ## Install
 
-Hiwar is a shadcn registry, not an npm package: you copy the components into your app and own them. It supports **React 19, Tailwind v4 and shadcn** (`components.json` present); React 18 and Tailwind v3 are not supported.
+The [docs](https://hiwar-mu.vercel.app/en/docs) have the full version. Hiwar is a shadcn registry, not an npm package: you copy the components into your app and own them. It supports **React 19, Tailwind v4 and shadcn** (`components.json` present); React 18 and Tailwind v3 are not supported.
 
 Add the registry once to `components.json`, then install by name:
 
@@ -92,14 +107,15 @@ The folder rule is enforced by ESLint. [Architecture](docs/ARCHITECTURE.md) has 
 
 ## Numbers
 
-As of T5.3 (2026-12-13):
+As of v0.3.0 (2026-12-14):
 
 | | |
 |---|---|
 | Unit and component tests (Vitest) | 891 |
-| End-to-end tests (Playwright, desktop + phone + Storybook) | 263 |
+| End-to-end tests (Playwright, desktop + phone + Storybook) | 280 |
 | Stories checked with axe, in ar/en × light/dark | 84 stories × 4, **0 violations** |
 | Demo scenarios checked with axe | 13, in ar and en, **0 violations** |
+| Site pages checked with axe (home and docs) | 10, in light and dark, **0 violations** |
 | Registry items | 16, installed into a fresh Next.js app in CI |
 
 ## Develop
@@ -109,7 +125,7 @@ As of T5.3 (2026-12-13):
 
 | Command | What it does |
 |---|---|
-| `pnpm dev` | Demo app at http://localhost:3000 (`/` redirects to `/ar`) |
+| `pnpm dev` | The site at http://localhost:3000: home at `/ar` and `/en`, the demo at `/ar/demo` and `/en/demo`, the docs at `/en/docs` |
 | `pnpm lint` | ESLint, including the folder-boundary rules |
 | `pnpm typecheck` | Generates Next.js route types, then runs `tsc` |
 | `pnpm test` | Unit and component tests (Vitest + Testing Library) |
@@ -125,14 +141,18 @@ As of T5.3 (2026-12-13):
 
 ## Deploying
 
-The demo, the registry and Storybook are one Vercel project:
+The site, the demo, the registry and Storybook are one Vercel project:
 
 1. Import the GitHub repo in Vercel. `vercel.json` sets the build command, `pnpm build:deploy`.
 2. That command builds the registry into `/r`, Storybook into `/storybook`, and the demo.
-3. The demo is then at `/`, the registry at `/r/<item>.json` and Storybook at `/storybook`. `pnpm deploy:check` (CI job `deploy`) checks all three after a build.
+3. The home page is then at `/ar` and `/en` (`/` goes to `/ar`), the demo at `/{locale}/demo`, the docs at `/en/docs`, the registry at `/r/<item>.json` and Storybook at `/storybook`. `pnpm deploy:check` (CI job `deploy`) checks them after a build.
 
 It is deployed at [hiwar-mu.vercel.app](https://hiwar-mu.vercel.app).
 
-## Docs
+## Project docs
 
-[Audit](docs/AUDIT.md) · [Architecture](docs/ARCHITECTURE.md) · [Design](docs/DESIGN.md) · [Tasks](docs/TASKS.md) · [Workflow](docs/WORKFLOW.md) · [Decisions](docs/DECISIONS.md)
+[Changelog](CHANGELOG.md) · [Competitors](docs/COMPETITORS.md) · [Backlog](docs/BACKLOG.md) · [Audit](docs/AUDIT.md) · [Architecture](docs/ARCHITECTURE.md) · [Design](docs/DESIGN.md) · [Tasks](docs/TASKS.md) · [Workflow](docs/WORKFLOW.md) · [Decisions](docs/DECISIONS.md)
+
+## License
+
+[MIT](LICENSE) © 2026 Mohamed Elemshaty. Third-party code and assets are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

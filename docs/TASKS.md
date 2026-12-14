@@ -312,10 +312,10 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 | # | Task | Blocker? | Size | Depends on |
 |---|---|---|---|---|
-| R1 | Release plan, competitor analysis, backlog; D16 accepted (this PR) | yes | S | — |
-| R2 | MIT `LICENSE`, license in `package.json`, third-party notices | yes | S | R1 |
-| R3 | Website in the existing app: Home, Demo (moved to `/{locale}/demo`), Docs at `/en/docs` (installation, setup, main components, direction and languages, AI SDK adapter) | yes | L | R1 |
-| R4 | README rewrite (positioning, comparison with shadcn/ui and assistant-ui, license), `CHANGELOG.md`, version `0.3.0`, release notes | yes | S | R2, R3 |
+| R1 ✅ | Release plan, competitor analysis, backlog; D16 accepted | yes | S | — |
+| R2 ✅ | MIT `LICENSE`, license in `package.json`, third-party notices | yes | S | R1 |
+| R3 ✅ | Website in the existing app: Home, Demo (moved to `/{locale}/demo`), Docs at `/en/docs` (installation, setup, main components, direction and languages, AI SDK adapter) | yes | L | R1 |
+| R4 ✅ | README rewrite (positioning, comparison with shadcn/ui and assistant-ui, license), `CHANGELOG.md`, version `0.3.0`, release notes | yes | S | R2, R3 |
 | R5 | Release check: CI green on `main`; the deploy serves Home, Demo, Docs, `/r` and Storybook; `shadcn add` from the live registry into a fresh app builds; one item installed on its own | yes | S | R4 |
 | R6 | **Owner, with explicit approval:** protect `main` (pull requests only, required checks, no force-push), make the repo public, pin it, tag `v0.3.0` and publish the GitHub release from the release notes | yes | S | R5 |
 
@@ -329,4 +329,4 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ## Next task
 
-**M0 is complete** (T0.1–T0.4); **T1.1–T1.7** are done, including T1.7's deploy (2026-12-14). **M2 is complete** (T2.1–T2.4). With Retry from T2.4, M1's exit criteria are met. D16 was accepted on 2026-12-14. **M3 is complete** (T3.1 ToolCallCard, T3.2 ApprovalCard and approval flow). **M4 is complete**: T4.1 (Edit and resend), T4.2 (Attachments) and T4.3 (Mobile layout) are built. T5.1, T5.2 and T5.3 are built. Every planned task is done. **M6 (first public release) is next:** R1 is this plan; R2 follows.
+**M0 is complete** (T0.1–T0.4); **T1.1–T1.7** are done, including T1.7's deploy (2026-12-14). **M2 is complete** (T2.1–T2.4). With Retry from T2.4, M1's exit criteria are met. D16 was accepted on 2026-12-14. **M3 is complete** (T3.1 ToolCallCard, T3.2 ApprovalCard and approval flow). **M4 is complete**: T4.1 (Edit and resend), T4.2 (Attachments) and T4.3 (Mobile layout) are built. T5.1, T5.2 and T5.3 are built. Every planned task is done. **M6 (first public release):** R1–R4 are built; R5 (release check after the merge and deploy) and R6 (the owner's steps) are left.
