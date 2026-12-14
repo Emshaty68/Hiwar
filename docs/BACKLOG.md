@@ -17,6 +17,7 @@ These are ideas, not commitments. Pick one up only if real use asks for it. The 
 | 11 | **Live mode**: a real model behind a rate limit on the demo (D9, AUDIT R10) | The demo shows real replies, not recorded ones | M |
 | 12 | **Base UI variants** of the components that use Radix | shadcn now ships Base UI and React Aria; some users won't add Radix | L |
 | 13 | **Thread list and persistence adapters** | Product features; only if a user needs them | L |
-| 14 | **Follow-ups from the tasks:** a height cap for very long tool results, custom cards per tool name, the AI SDK's tool `title`, editing a message that has files, a card for approvals the server decides | Polish | S each |
+| 14 | **Message and Markdown set their own `dir` and `lang`** from HiwarProvider, as Thread and Composer do. Found in R3: used alone in a page of the other direction, a Message lays out in the page's direction (the home page wraps its previews to avoid it) | Removes a trap when you build your own layout; the provider's comment says every component does this | S |
+| 15 | **Follow-ups from the tasks:** a height cap for very long tool results, custom cards per tool name, the AI SDK's tool `title`, editing a message that has files, a card for approvals the server decides | Polish | S each |
 
 **Not planned:** voice, generative UI, Vue, React Native or terminal ports, a cloud service, and feature parity with either competitor.

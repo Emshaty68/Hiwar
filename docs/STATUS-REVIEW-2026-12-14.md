@@ -11,7 +11,7 @@ This review is kept as written. These decisions replace its §7, §9 and §10:
 - **D16 accepted.** The owner reviewed the build and the registry install (Thread and Composer install through the shadcn CLI and generate the expected files).
 - **The plan is milestone M6** in [TASKS.md](TASKS.md): six tasks, R1–R6, about 1.5 days. Only R1–R5 are blockers worked in the repo; R6 (branch protection, going public, the tag and the release) waits for the owner's explicit approval.
 - **The first public version is `0.3.0`** (D18, proposed). It is not 0.4 or 1.0, because the release ships exactly the 0.3 feature set.
-- **The website is small and inside the existing app** (D19, proposed): Home, Demo and Docs in English.
+- **The website is small and inside the existing app** (D19, proposed): Home in Arabic and English, the existing demo, and docs in English.
 - **The competitor analysis is updated** in [COMPETITORS.md](COMPETITORS.md). It is against shadcn/ui's chat components and AI Elements (October 2026: Trace, Code Block and 21 patterns), and against assistant-ui. The deprecated AI SDK Elements site is no longer a reference. The future work is in [BACKLOG.md](BACKLOG.md), kept apart from the release.
 
 Two corrections to §3 below:
