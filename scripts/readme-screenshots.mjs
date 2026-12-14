@@ -31,7 +31,7 @@ try {
       reducedMotion: 'reduce',
     });
     const page = await context.newPage();
-    await page.goto(`${base}/${shot.locale}`);
+    await page.goto(`${base}/${shot.locale}/demo`);
     await page.waitForLoadState('networkidle');
     const text = names[shot.locale];
     await page.getByRole('combobox', { name: text.picker }).selectOption(shot.scenario);

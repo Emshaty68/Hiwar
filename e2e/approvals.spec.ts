@@ -30,7 +30,7 @@ const approvedAt = {
 async function open(page: Page, scenario: Scenario) {
   const locale = locales[scenario];
   const strings = createStrings(locale);
-  await page.goto(`/${locale}`);
+  await page.goto(`/${locale}/demo`);
   await page.getByRole('combobox', { name: pickerLabel[locale] }).selectOption(scenario);
   const box = page.getByRole('textbox', { name: strings.composerPlaceholder });
   await expect(box).toHaveValue(fixtures[scenario].prompt);

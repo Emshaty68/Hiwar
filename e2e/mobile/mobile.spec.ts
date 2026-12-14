@@ -31,7 +31,7 @@ function demo(page: Page, locale: Locale) {
 for (const locale of ['ar', 'en'] as const) {
   test.describe(`/${locale} on a phone`, () => {
     test('the project is a touch phone: a coarse pointer, 375 px wide', async ({ page }) => {
-      await page.goto(`/${locale}`);
+      await page.goto(`/${locale}/demo`);
       const facts = await page.evaluate(() => ({
         coarse: matchMedia('(pointer: coarse)').matches,
         width: innerWidth,
@@ -40,7 +40,7 @@ for (const locale of ['ar', 'en'] as const) {
     });
 
     test('Enter adds a line and only Send sends; the key is labelled Enter, not Send', async ({ page }) => {
-      await page.goto(`/${locale}`);
+      await page.goto(`/${locale}/demo`);
       const d = demo(page, locale);
       await expect(d.box).toHaveAttribute('enterkeyhint', 'enter');
       // No "Enter to send" help: it isn't true here.
@@ -60,7 +60,7 @@ for (const locale of ['ar', 'en'] as const) {
     });
 
     test('Ctrl+Enter still sends, for a keyboard on a tablet', async ({ page }) => {
-      await page.goto(`/${locale}`);
+      await page.goto(`/${locale}/demo`);
       const d = demo(page, locale);
       await d.box.fill('hello');
       await d.box.press('Control+Enter');
@@ -68,14 +68,14 @@ for (const locale of ['ar', 'en'] as const) {
     });
 
     test('the page opts in to safe areas and to a keyboard that resizes it', async ({ page }) => {
-      await page.goto(`/${locale}`);
+      await page.goto(`/${locale}/demo`);
       const content = await page.locator('meta[name="viewport"]').getAttribute('content');
       expect(content).toContain('viewport-fit=cover');
       expect(content).toContain('interactive-widget=resizes-content');
     });
 
     test('the page itself never scrolls, and the box stays at the bottom after a conversation', async ({ page }) => {
-      await page.goto(`/${locale}`);
+      await page.goto(`/${locale}/demo`);
       const d = demo(page, locale);
       const before = await d.composer.boundingBox();
       for (let turn = 0; turn < 3; turn++) {
@@ -101,7 +101,7 @@ for (const locale of ['ar', 'en'] as const) {
     });
 
     test('with a short viewport (a keyboard open) the box is still whole and on screen', async ({ page }) => {
-      await page.goto(`/${locale}`);
+      await page.goto(`/${locale}/demo`);
       const d = demo(page, locale);
       await page.setViewportSize({ width: 375, height: 380 });
       const box = await d.composer.boundingBox();
@@ -114,7 +114,7 @@ for (const locale of ['ar', 'en'] as const) {
     for (const width of [375, 320]) {
       test(`nothing scrolls sideways at ${width} px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 812 });
-        await page.goto(`/${locale}`);
+        await page.goto(`/${locale}/demo`);
         const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         expect(wide).toBeLessThanOrEqual(0);
       });
@@ -122,7 +122,7 @@ for (const locale of ['ar', 'en'] as const) {
 
     test('at 320 px the scenario picker has a row of its own and shows every title whole', async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 640 });
-      await page.goto(`/${locale}`);
+      await page.goto(`/${locale}/demo`);
       const d = demo(page, locale);
 
       const title = await page.getByRole('heading', { level: 1 }).boundingBox();
@@ -141,7 +141,7 @@ for (const locale of ['ar', 'en'] as const) {
     });
 
     test('at 375 px the header stays one row', async ({ page }) => {
-      await page.goto(`/${locale}`);
+      await page.goto(`/${locale}/demo`);
       const d = demo(page, locale);
       const header = await d.header.boundingBox();
       // 16 + 24 (the title's line) + 16 plus the border: one row, not two.

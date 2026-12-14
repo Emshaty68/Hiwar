@@ -19,7 +19,7 @@ for (const [locale, pickerLabel] of [
     page,
   }) => {
     const strings = createStrings(locale);
-    await page.goto(`/${locale}`);
+    await page.goto(`/${locale}/demo`);
     await page.getByRole('combobox', { name: pickerLabel }).selectOption('ar-citations');
     const box = page.getByRole('textbox', { name: strings.composerPlaceholder });
     await expect(box).toHaveValue(fixtures['ar-citations'].prompt);

@@ -60,7 +60,7 @@ for (const p of pages) {
   test.describe(`/${p.locale}: ${p.scenario}`, () => {
     test('editing the first question drops what came after it and streams a new reply', async ({ page }) => {
       const bodies = recordRequests(page);
-      await page.goto(`/${p.locale}`);
+      await page.goto(`/${p.locale}/demo`);
       const d = demo(page, p.locale);
       await expect(page.getByRole('combobox', { name: p.pickerLabel })).toHaveValue(p.scenario);
       await d.ask(fixture.prompt, 1);
@@ -106,7 +106,7 @@ for (const p of pages) {
     });
 
     test('Escape and Cancel leave the conversation as it was, and the box starts over next time', async ({ page }) => {
-      await page.goto(`/${p.locale}`);
+      await page.goto(`/${p.locale}/demo`);
       const d = demo(page, p.locale);
       await d.ask(fixture.prompt, 1);
 
@@ -126,7 +126,7 @@ for (const p of pages) {
     });
 
     test('a question whose reply was stopped can be edited: the new reply is not "stopped"', async ({ page }) => {
-      await page.goto(`/${p.locale}`);
+      await page.goto(`/${p.locale}/demo`);
       const d = demo(page, p.locale);
       await d.box.press('Enter');
       await expect(d.replies.first()).toContainText(firstSentence(fixture.reply, p.locale));
@@ -142,7 +142,7 @@ for (const p of pages) {
     });
 
     test('the open box has no accessibility violations', async ({ page }) => {
-      await page.goto(`/${p.locale}`);
+      await page.goto(`/${p.locale}/demo`);
       const d = demo(page, p.locale);
       await d.ask(fixture.prompt, 1);
       await d.editButtons.click();

@@ -13,9 +13,14 @@ const server = spawn('pnpm', ['exec', 'next', 'start', '-p', port], {
 
 const checks = [
   // [path, what the answer must be, how to check the body]
-  ['/', 'redirects to the Arabic demo', (r) => r.url.endsWith('/ar')],
-  ['/ar', 'the Arabic demo', async (r) => (await r.text()).includes('dir="rtl"')],
-  ['/en', 'the English demo', async (r) => (await r.text()).includes('dir="ltr"')],
+  ['/', 'redirects to the Arabic home page', (r) => r.url.endsWith('/ar')],
+  ['/ar', 'the Arabic home page', async (r) => (await r.text()).includes('dir="rtl"')],
+  ['/en', 'the English home page', async (r) => (await r.text()).includes('dir="ltr"')],
+  ['/ar/demo', 'the Arabic demo', async (r) => (await r.text()).includes('dir="rtl"')],
+  ['/en/demo', 'the English demo', async (r) => (await r.text()).includes('dir="ltr"')],
+  ['/en/docs', 'the docs', async (r) => (await r.text()).includes('Getting started')],
+  ['/en/docs/components/thread', 'a component page', async (r) => (await r.text()).includes('@hiwar/thread')],
+  ['/ar/docs', 'the Arabic docs address, sent to the English docs', (r) => r.url.endsWith('/en/docs')],
   ['/r/registry.json', 'the registry index', async (r) => (await r.json()).items.length >= 16],
   ['/r/thread.json', 'the thread item, with its files', async (r) => (await r.json()).files.length > 0],
   ['/storybook/', 'Storybook (the trailing-slash URL a README links to)', async (r) => r.url.endsWith('/storybook/index.html') && (await r.text()).includes('Storybook')],
