@@ -304,6 +304,29 @@ The full plan is about **60–80 hours** with tests and docs. The roadmap gives 
 
 ---
 
+## M6 · First public release (v0.3.0)
+
+**Goal:** publish what 0.3 already is, under the MIT license, with a small website and docs, and stop. No new component features (D17). The competitor comparison is in [COMPETITORS.md](COMPETITORS.md); everything that is not release work is in [BACKLOG.md](BACKLOG.md).
+
+**What already exists and is reused as is:** the 16 registry items, the demo and its 13 scenarios, Storybook, the deploy at hiwar-mu.vercel.app, CI (8 jobs, including a fresh-app install of thread, composer and ai-sdk-adapter), the video and the screenshots.
+
+| # | Task | Blocker? | Size | Depends on |
+|---|---|---|---|---|
+| R1 | Release plan, competitor analysis, backlog; D16 accepted (this PR) | yes | S | — |
+| R2 | MIT `LICENSE`, license in `package.json`, third-party notices | yes | S | R1 |
+| R3 | Website in the existing app: Home, Demo (moved to `/{locale}/demo`), Docs (installation, setup, main components, direction and languages, AI SDK adapter) | yes | L | R1 |
+| R4 | README rewrite (positioning, comparison with shadcn/ui and assistant-ui, license), `CHANGELOG.md`, version `0.3.0`, release notes | yes | S | R2, R3 |
+| R5 | Release check: CI green on `main`; the deploy serves Home, Demo, Docs, `/r` and Storybook; `shadcn add` from the live registry into a fresh app builds; one item installed on its own | yes | S | R4 |
+| R6 | **Owner, with explicit approval:** protect `main` (pull requests only, required checks, no force-push), make the repo public, pin it, tag `v0.3.0` and publish the GitHub release from the release notes | yes | S | R5 |
+
+**Not blockers (optional, can follow the release):** `CONTRIBUTING.md`, `SECURITY.md` and issue templates; a screen-reader and real-iPhone pass; Arabic docs pages; `llms.txt`; an install test per item in CI. They are in the backlog.
+
+**Estimate:** R1–R2 about an hour; R3 about a day; R4–R5 two to three hours; R6 fifteen minutes for the owner. About **1.5 days** in total.
+
+**Out of scope (D17):** a live model, voice, reasoning views, model selection, thread history and persistence, a new scroll engine, other platforms, and parity with shadcn/ui or assistant-ui.
+
+---
+
 ## Next task
 
-**M0 is complete** (T0.1–T0.4); **T1.1–T1.7** are done, including T1.7's deploy (2026-12-14). **M2 is complete** (T2.1–T2.4). With Retry from T2.4, M1's exit criteria are met. D16, from T2.3, waits for review. **M3 is complete** (T3.1 ToolCallCard, T3.2 ApprovalCard and approval flow). **M4 is complete**: T4.1 (Edit and resend), T4.2 (Attachments) and T4.3 (Mobile layout) are built. T5.1, T5.2 and T5.3 are built. Every planned task is done.
+**M0 is complete** (T0.1–T0.4); **T1.1–T1.7** are done, including T1.7's deploy (2026-12-14). **M2 is complete** (T2.1–T2.4). With Retry from T2.4, M1's exit criteria are met. D16 was accepted on 2026-12-14. **M3 is complete** (T3.1 ToolCallCard, T3.2 ApprovalCard and approval flow). **M4 is complete**: T4.1 (Edit and resend), T4.2 (Attachments) and T4.3 (Mobile layout) are built. T5.1, T5.2 and T5.3 are built. Every planned task is done. **M6 (first public release) is next:** R1 is this plan; R2 follows.
