@@ -121,7 +121,13 @@ export function Thread({
         tabIndex={0}
         // `relative`: the screen-reader-only labels inside are absolutely positioned. Without a positioned
         // scroller they hang below the thread and make the whole page scrollable (found in T4.3).
-        className="relative min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+        // No scroll anchoring while following: when late fonts or highlighted code move content, anchoring
+        // can scroll up a few pixels, and use-stick-to-bottom reads any upward scroll as the user leaving.
+        // Once they do scroll up it is back on, so what they are reading stays put.
+        className={cn(
+          'relative min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset',
+          isAtBottom && '[overflow-anchor:none]',
+        )}
       >
         <div ref={contentRef} className="mx-auto flex w-full max-w-[calc(720px+3rem)] flex-col gap-6 px-6 py-8">
           {messages.length === 0

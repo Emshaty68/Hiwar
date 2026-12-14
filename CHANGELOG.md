@@ -4,6 +4,12 @@ All notable changes to Hiwar. The format follows [Keep a Changelog](https://keep
 
 Hiwar is a shadcn registry, so a version describes the registry items at that git tag. The items themselves carry no version number.
 
+## [Unreleased]
+
+### Fixed
+
+- `thread` could stop following a streaming reply when late fonts or highlighted code moved the text: the browser's scroll anchoring scrolled up a few pixels, which read as the user scrolling away.
+
 ## [0.3.0] - 2026-12-14
 
 The first public release. 0.1 and 0.2 were internal milestones (D1) and were never tagged or published, so everything they built is listed here.
