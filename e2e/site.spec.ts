@@ -51,12 +51,8 @@ test.describe('home page', () => {
 
   test('the demo leads back home through its title', async ({ page }) => {
     await page.goto('/en/demo');
-    const [home] = await Promise.all([
-      page.waitForEvent('popup'),
-      page.getByRole('heading', { level: 1 }).getByRole('link', { name: 'Hiwar' }).click(),
-    ]);
-    await expect(home).toHaveURL(/\/en$/);
-    await expect(page).toHaveURL(/\/en\/demo$/);
+    await page.getByRole('heading', { level: 1 }).getByRole('link', { name: 'Hiwar' }).click();
+    await expect(page).toHaveURL(/\/en$/);
   });
 });
 
@@ -87,49 +83,75 @@ test.describe('docs', () => {
 });
 
 test.describe('links', () => {
-  test('every link on the site opens in a new tab', async ({ page }) => {
+  test('only links that leave the site open in a new tab', async ({ page }) => {
+    let external = 0;
     for (const path of ['/ar', '/en', '/ar/demo', '/en/demo', ...docsPages.map(([docsPath]) => docsPath)]) {
       await page.goto(path);
       await expect(page.locator('a[href]').first()).toBeVisible();
-      await expect(page.locator('a[href]:not([target="_blank"][rel~="noreferrer"])'), path).toHaveCount(0);
+      const links = await page.locator('a[href]').evaluateAll((anchors) =>
+        (anchors as HTMLAnchorElement[]).map((a) => ({ href: a.getAttribute('href')!, external: a.origin !== location.origin, target: a.target, rel: a.rel })),
+      );
+      for (const link of links) {
+        if (link.external) external += 1;
+        expect([link.target, link.rel], `${path} ${link.href}`).toEqual(link.external ? ['_blank', 'noopener noreferrer'] : ['', '']);
+      }
     }
+    expect(external).toBeGreaterThan(0);
+  });
+
+  test('GitHub opens a new tab; Storybook, on this site, does not', async ({ page, context }) => {
+    await context.route('https://github.com/**', (route) => route.fulfill({ body: 'GitHub', contentType: 'text/html' }));
+    await page.goto('/en');
+    const nav = page.getByRole('navigation', { name: 'Site' });
+    const [github] = await Promise.all([page.waitForEvent('popup'), nav.getByRole('link', { name: 'GitHub' }).click()]);
+    await expect(github).toHaveURL(/^https:\/\/github\.com\//);
+    await expect(page).toHaveURL(/\/en$/);
+    await expect(nav.getByRole('link', { name: 'Storybook' })).not.toHaveAttribute('target');
   });
 });
 
 test.describe('theme', () => {
-  test.use({ colorScheme: 'dark' });
   const dark = /\bdark\b/;
+  const notDark = /^(?!.*\bdark\b)/;
 
-  test('does not change with the language, the page or a refresh; a choice reaches every tab', async ({ page }) => {
-    await page.goto('/ar');
-    await expect(page.locator('html')).toHaveClass(dark);
-    const [english] = await Promise.all([
-      page.waitForEvent('popup'),
-      page.getByRole('navigation', { name: 'الموقع' }).getByRole('link', { name: 'English' }).click(),
-    ]);
-    await expect(english.locator('html')).toHaveClass(dark);
-    await english.reload();
-    await expect(english.locator('html')).toHaveClass(dark);
+  for (const [os, chosen] of [['dark', null], ['light', 'dark'], ['dark', 'light']] as const) {
+    test(`OS ${os}, chosen ${chosen ?? 'nothing'}: the theme stays through languages, pages, history and refreshes`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: os });
+      await page.goto('/ar');
+      if (chosen) await page.getByRole('button', { name: 'الوضع الداكن' }).click();
+      const expected = (chosen ?? os) === 'dark' ? dark : notDark;
+      const html = page.locator('html');
+      const nav = page.getByRole('navigation');
+      // A second tab would lose this mark, and so would a full page load.
+      await page.evaluate(() => Object.assign(window, { sameDocument: true }));
+      const stillHere = () => page.evaluate(() => 'sameDocument' in window);
 
-    await english.getByRole('button', { name: 'Dark theme' }).click();
-    await expect(english.locator('html')).not.toHaveClass(dark);
-    // The first tab hears of it without a refresh.
-    await expect(page.locator('html')).not.toHaveClass(dark);
-    for (const path of ['/ar', '/en/docs', '/en/demo', '/ar/demo']) {
-      await page.goto(path);
-      await expect(page.locator('html'), path).not.toHaveClass(dark);
-    }
-  });
+      for (const [name, url] of [['English', /\/en$/], ['العربية', /\/ar$/], ['English', /\/en$/]] as const) {
+        await nav.getByRole('link', { name }).click();
+        await expect(page).toHaveURL(url);
+        await expect(html).toHaveClass(expected);
+        expect(await stillHere()).toBe(true);
+      }
+      await page.goBack();
+      await expect(page).toHaveURL(/\/ar$/);
+      await expect(html).toHaveClass(expected);
+      await page.reload();
+      await expect(html).toHaveClass(expected);
+      await nav.getByRole('link', { name: 'English' }).click();
+      await expect(page).toHaveURL(/\/en$/);
+      await page.reload();
+      await expect(html).toHaveClass(expected);
 
-  test('stays when the language changes without a page load', async ({ page }) => {
-    await page.goto('/ar');
-    await page.getByRole('button', { name: 'الوضع الداكن' }).click();
-    await page.getByRole('button', { name: 'الوضع الداكن' }).click();
-    // Links open new tabs, so ask Next's router: the layout remounts <html>, which is what lost the theme.
-    await page.evaluate(() => (window as unknown as { next: { router: { push(href: string): void } } }).next.router.push('/en'));
-    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(page.locator('html')).toHaveClass(dark);
-  });
+      // The demo has its own header and language link.
+      await page.goto('/ar/demo');
+      await page.getByRole('link', { name: 'English' }).click();
+      await expect(page).toHaveURL(/\/en\/demo$/);
+      await expect(html).toHaveClass(expected);
+      await page.getByRole('link', { name: 'العربية' }).click();
+      await expect(page).toHaveURL(/\/ar\/demo$/);
+      await expect(html).toHaveClass(expected);
+    });
+  }
 });
 
 test.describe('axe', () => {

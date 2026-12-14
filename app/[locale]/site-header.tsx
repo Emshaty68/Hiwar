@@ -1,6 +1,7 @@
+import Link from 'next/link';
 import type { Locale } from '@/lib/locales';
 import { ThemeSwitch } from './theme-switch';
-import { NEW_TAB, NewTabLink } from './new-tab-link';
+import { externalLinkProps } from './external-link';
 
 export const GITHUB_URL = 'https://github.com/Mohamedkhaled68/Hiwar';
 
@@ -22,33 +23,33 @@ export function SiteHeader({ locale, otherLocalePath }: { locale: Locale; otherL
   return (
     <header className="border-b bg-card pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
-        <NewTabLink href={`/${locale}`} className="rounded-sm text-base leading-6 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        <Link href={`/${locale}`} className="rounded-sm text-base leading-6 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           {text.home}
-        </NewTabLink>
+        </Link>
         <nav aria-label={text.nav} className="flex flex-wrap items-center gap-1">
-          <NewTabLink href={`/${locale}/demo`} className={linkClass}>
+          <Link href={`/${locale}/demo`} className={linkClass}>
             {text.demo}
-          </NewTabLink>
-          <NewTabLink href="/en/docs" hrefLang="en" className={linkClass}>
+          </Link>
+          <Link href="/en/docs" hrefLang="en" className={linkClass}>
             {text.docs}
-          </NewTabLink>
+          </Link>
           {/* Storybook is static files in public/, not a Next.js page, so a plain link. */}
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- not a page: Link would try a client-side route */}
-          <a href="/storybook/index.html" {...NEW_TAB} className={linkClass}>
+          <a href="/storybook/index.html" className={linkClass}>
             {text.storybook}
           </a>
-          <a href={GITHUB_URL} {...NEW_TAB} className={linkClass}>
+          <a href={GITHUB_URL} {...externalLinkProps(GITHUB_URL)} className={linkClass}>
             GitHub
           </a>
           {otherLocalePath && (
-            <NewTabLink
+            <Link
               href={otherLocalePath}
               hrefLang={text.other.locale}
               lang={text.other.locale}
               className="rounded-full border border-input px-3 py-1 text-[13px] leading-5 font-medium outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               {text.other.name}
-            </NewTabLink>
+            </Link>
           )}
           <ThemeSwitch locale={locale} />
         </nav>

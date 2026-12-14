@@ -1,8 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { docsPages } from './docs-ui';
-import { NewTabLink } from '../new-tab-link';
 
 const groups = [
   { title: 'Guides', pages: docsPages.slice(0, 3) },
@@ -22,13 +22,13 @@ export function DocsNav() {
               const current = pathname === page.href;
               return (
                 <li key={page.href}>
-                  <NewTabLink
+                  <Link
                     href={page.href}
                     aria-current={current ? 'page' : undefined}
                     className="block rounded-md px-2 py-1.5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-accent-foreground"
                   >
                     {page.title}
-                  </NewTabLink>
+                  </Link>
                 </li>
               );
             })}

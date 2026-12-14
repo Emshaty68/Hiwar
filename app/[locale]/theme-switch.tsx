@@ -12,8 +12,8 @@ function subscribe(onChange: () => void) {
   const observer = new MutationObserver(onChange);
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
-  // With no saved choice the page follows the OS, also while it is open. Links open new tabs, so a
-  // choice made in one tab has to reach the others.
+  // With no saved choice the page follows the OS, also while it is open. A choice made in another
+  // tab of the site reaches this one too.
   const media = matchMedia('(prefers-color-scheme: dark)');
   media.addEventListener('change', applyTheme);
   window.addEventListener('storage', applyTheme);
