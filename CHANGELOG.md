@@ -8,6 +8,7 @@ Hiwar is a shadcn registry, so a version describes the registry items at that gi
 
 ### Added
 
+- **Favicon**: the site has an icon now, two speech bubbles on the teal accent (`icon.svg`, `favicon.ico`, and `apple-icon.png` for iPhone home screens).
 - **Example**: `examples/groq-nextjs` is a small standalone Next.js app: Hiwar's `thread`, `composer` and `ai-sdk-adapter` (installed with `shadcn add`) on a route that streams from Groq. It has its own `package.json`, `.env.example` and README, and imports nothing from the website.
 - **Live demo**: the demo opens on a live chat that answers with a real Groq model through `POST /api/live`, with five suggested questions in the page's language. The scenario dropdown is gone: four recorded examples (tool call, approval, sources, error), which a text model alone can't produce, start from suggestions, `New chat` and `Back to live chat` in the header start over, and `?scenario=<id>` still opens any recorded scenario with its question in the box. The route limits the conversation (12 messages, 2,000 characters each, text only) and the reply (1,024 tokens), picks the model on the server and keeps `GROQ_API_KEY` there. Needs `GROQ_API_KEY` set; without it the entry says it is not set up. The recorded scenarios and `/api/chat` are unchanged. Hiwar itself still imports no provider (D20).
 
