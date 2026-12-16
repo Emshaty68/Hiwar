@@ -101,7 +101,8 @@ core  ←  ui  ←  adapters/ai-sdk  ←  app
 - `core`: plain TypeScript. Types, strings, direction, formatting. No React, no AI SDK.
 - `ui`: React components. Props in, callbacks out. No AI SDK.
 - `adapters/ai-sdk`: the only place that imports `ai` and `@ai-sdk/react`.
-- `app`: the demo. It replays a fixture through the real `useChat` → adapter → UI path.
+- `app`: the demo. It opens on a live chat with a Groq model (`POST /api/live`) and suggestions, and replays recorded fixtures (tool call, approval, sources, error) through the same `useChat` → adapter → UI path. `?scenario=<id>` opens one recorded scenario.
+- `examples/groq-nextjs`: a small standalone Next.js app with Hiwar and Groq, with its own install and `.env.example`. Hiwar is a UI library, not a model or a backend: the key stays in your server (see the [AI SDK docs](https://hiwar-mu.vercel.app/en/docs/ai-sdk)).
 
 The folder rule is enforced by ESLint. [Architecture](docs/ARCHITECTURE.md) has the full tree and the decisions behind it ([Decisions](docs/DECISIONS.md)).
 

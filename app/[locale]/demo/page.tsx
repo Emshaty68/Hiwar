@@ -15,16 +15,20 @@ export async function generateMetadata({ params }: PageProps<'/[locale]/demo'>):
 }
 
 /**
- * The demo (T1.7; at /{locale}/demo since R3, when the home page took /{locale}): Thread and Composer on the replay route (D9), with a scenario picker.
- * Only each fixture's title, question and language reach the browser; replies stream from /api/chat.
+ * The demo (T1.7; at /{locale}/demo since R3, live-first since D20): a live Groq conversation with suggestions, and
+ * recorded scenarios (D9) for what a model alone can't show. `?scenario=<id>` opens a recorded one with its question in the box.
+ * Only each fixture's title, question and language reach the browser; recorded replies stream from /api/chat.
  */
-export default async function DemoPage({ params }: PageProps<'/[locale]/demo'>) {
+export default async function DemoPage({ params, searchParams }: PageProps<'/[locale]/demo'>) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
+
+  const { scenario } = await searchParams;
+  const initialScenario = typeof scenario === 'string' && (scenarioIds as readonly string[]).includes(scenario) ? scenario : undefined;
 
   const scenarios: Scenario[] = scenarioIds.map((id) => {
     const { title, prompt, locale: language } = fixtures[id];
     return { id, title, prompt, locale: language };
   });
-  return <ChatDemo locale={locale} scenarios={scenarios} />;
+  return <ChatDemo locale={locale} scenarios={scenarios} initialScenario={initialScenario} />;
 }

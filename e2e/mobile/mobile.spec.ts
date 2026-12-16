@@ -5,7 +5,7 @@ import type { Locale } from '../../registry/hiwar/core/types';
 /**
  * T4.3: the demo on a phone (the `mobile` project: 375 x 812, touch). What a desktop browser can't
  * show: Enter adds a line on a touch screen, the message box stays at the bottom of the visible
- * page, nothing scrolls sideways, and the scenario picker has room at 320 px.
+ * page, nothing scrolls sideways, and the suggestions fit at 320 px.
  *
  * Not covered, because Chromium's emulation can't: a real on-screen keyboard (a short viewport
  * stands in for it) and real safe-area insets (`env()` is 0 here; the page opts in through
@@ -23,7 +23,6 @@ function demo(page: Page, locale: Locale) {
     thread: page.locator('[data-hiwar="thread"]'),
     questions: page.locator('[data-hiwar="message"][data-role="user"]'),
     replies: page.locator('[data-hiwar="message"][data-role="assistant"]'),
-    picker: page.getByRole('combobox'),
     header: page.locator('header'),
   };
 }
@@ -120,23 +119,16 @@ for (const locale of ['ar', 'en'] as const) {
       });
     }
 
-    test('at 320 px the scenario picker has a row of its own and shows every title whole', async ({ page }) => {
+    test('at 320 px the suggestions wrap, and each one is whole and inside the page', async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 640 });
       await page.goto(`/${locale}/demo`);
-      const d = demo(page, locale);
 
-      const title = await page.getByRole('heading', { level: 1 }).boundingBox();
-      const picker = await d.picker.boundingBox();
-      expect(picker!.y).toBeGreaterThan(title!.y + title!.height);
-      // 320 minus the header's 16 px padding on each side.
-      expect(picker!.width).toBeCloseTo(288, 0);
-
-      const titles = await d.picker.locator('option').evaluateAll((options) => options.map((o) => (o as HTMLOptionElement).value));
-      expect(titles.length).toBeGreaterThan(5);
-      for (const value of titles) {
-        await d.picker.selectOption(value);
-        const clipped = await d.picker.evaluate((el) => el.scrollWidth > el.clientWidth);
-        expect(clipped, `title of ${value} is cut`).toBe(false);
+      const chips = page.locator('main ul button');
+      expect(await chips.count()).toBeGreaterThan(5);
+      for (const chip of await chips.all()) {
+        const box = await chip.boundingBox();
+        expect(box!.x, 'a suggestion starts left of the page').toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width, 'a suggestion ends right of the page').toBeLessThanOrEqual(320);
       }
     });
 

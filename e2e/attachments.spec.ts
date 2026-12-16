@@ -44,7 +44,7 @@ for (const p of pages) {
   test.describe(`/${p.locale}: ${p.scenario}`, () => {
     test('a file picked in the chooser is sent with the question and shown in it', async ({ page }) => {
       const bodies = recordRequests(page);
-      await page.goto(`/${p.locale}/demo`);
+      await page.goto(`/${p.locale}/demo?scenario=${p.scenario}`);
       const d = demo(page, p.locale);
 
       const chooser = page.waitForEvent('filechooser');
@@ -79,7 +79,7 @@ for (const p of pages) {
 
     test('files alone make a message: Send is on with an empty box, and no text goes with them', async ({ page }) => {
       const bodies = recordRequests(page);
-      await page.goto(`/${p.locale}/demo`);
+      await page.goto(`/${p.locale}/demo?scenario=${p.scenario}`);
       const d = demo(page, p.locale);
       await d.box.fill('');
       await expect(d.send).toBeDisabled();
@@ -97,7 +97,7 @@ for (const p of pages) {
 
     test('a file the Composer turns away stays as a red chip, is never sent, and goes with Remove', async ({ page }) => {
       const bodies = recordRequests(page);
-      await page.goto(`/${p.locale}/demo`);
+      await page.goto(`/${p.locale}/demo?scenario=${p.scenario}`);
       const d = demo(page, p.locale);
       const chooser = page.waitForEvent('filechooser');
       await d.attach.click();
@@ -116,7 +116,7 @@ for (const p of pages) {
     });
 
     test('Remove takes a chip off and gives focus back to the box', async ({ page }) => {
-      await page.goto(`/${p.locale}/demo`);
+      await page.goto(`/${p.locale}/demo?scenario=${p.scenario}`);
       const d = demo(page, p.locale);
       const chooser = page.waitForEvent('filechooser');
       await d.attach.click();
@@ -127,7 +127,7 @@ for (const p of pages) {
     });
 
     test('a screenshot pasted into the box is attached, and dropping files on it attaches them', async ({ page }) => {
-      await page.goto(`/${p.locale}/demo`);
+      await page.goto(`/${p.locale}/demo?scenario=${p.scenario}`);
       const d = demo(page, p.locale);
       await d.box.click();
       await d.box.evaluate((box) => {

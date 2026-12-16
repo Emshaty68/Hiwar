@@ -1,8 +1,8 @@
 'use client';
 
-import { ChevronDownIcon, SparkleIcon } from 'lucide-react';
+import { SparkleIcon } from 'lucide-react';
 import Link from 'next/link';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Locale } from '@/lib/locales';
 import { hasPendingApproval } from '@/registry/hiwar/core/approval';
 import { useHiwarChat } from '@/registry/hiwar/adapters/ai-sdk/use-hiwar-chat';
@@ -11,7 +11,7 @@ import { HiwarProvider } from '@/registry/hiwar/ui/hiwar-provider';
 import { Thread } from '@/registry/hiwar/ui/thread';
 import { ThemeSwitch } from '../theme-switch';
 
-/** What the picker needs from a fixture. The reply stays on the server and streams from /api/chat. */
+/** What the demo needs from a fixture. The reply stays on the server and streams from /api/chat. */
 export interface Scenario {
   id: string;
   title: string;
@@ -22,53 +22,92 @@ export interface Scenario {
 /** Before each chunk: slow enough to watch a reply stream and to press Stop (about 4 s a reply). */
 const REPLY_DELAY_MS = 80;
 
-/** The picker's entry for a real model (Groq, through /api/live). Every other entry is a recorded scenario. */
-const LIVE_ID = 'live';
-
 const copy = {
   ar: {
     title: 'حوار',
     subtitle: 'عرض توضيحي',
-    scenario: 'السيناريو',
-    scenarioHint: 'تغيير السيناريو يبدأ محادثة جديدة.',
     otherLocale: { locale: 'en', name: 'English' },
-    live: 'مباشر · Groq',
-    liveIntroTitle: 'ردّ حيّ من نموذج Groq',
-    liveIntro: 'اكتب أي سؤال. تصل رسالتك إلى نموذج من Groq عبر خادم هذا الموقع، والردود قصيرة وللعرض حدود للاستخدام. لا ترسل بيانات شخصية.',
-    introTitle: 'هذا عرض بردود مسجّلة',
-    intro: 'أي سؤال تكتبه يُعيد رد السيناريو المختار. سؤاله جاهز في المربع أدناه: أرسله كما هو أو اكتب سؤالك.',
+    newChat: 'محادثة جديدة',
+    backToLive: 'العودة إلى المحادثة الحيّة',
+    liveIntroTitle: 'اسأل نموذجًا حقيقيًا',
+    liveIntro: 'اكتب أي سؤال أو اختر اقتراحًا. تصل رسالتك إلى نموذج من Groq عبر خادم هذا الموقع، والردود قصيرة وللعرض حدود للاستخدام. لا ترسل بيانات شخصية.',
+    tryTitle: 'جرّب سؤالًا',
+    prompts: [
+      'اشرح الفرق بين useEffect و useLayoutEffect باختصار',
+      'قارن بين Next.js و Vite في جدول',
+      'اكتب دالة TypeScript تنسّق السعر بالعربية، مع شرح قصير',
+      'اعطني خطة لتعلّم React على شكل قائمة متداخلة',
+      'اكتب فقرة عربية فيها كلمات إنجليزية مثل useState و props',
+    ],
+    recordedTitle: 'أمثلة مسجّلة لما لا يصنعه نموذج نصي وحده',
+    recorded: [
+      { id: 'ar-tool', label: 'استدعاء أداة' },
+      { id: 'ar-approval', label: 'طلب موافقة' },
+      { id: 'ar-citations', label: 'مصادر' },
+      { id: 'ar-error', label: 'خطأ مع إعادة المحاولة' },
+    ],
+    introTitle: 'هذا مثال بردّ مسجّل',
+    intro: 'سؤاله جاهز في المربع أدناه: أرسله كما هو أو اكتب سؤالك، وسيأتيك الردّ المسجّل نفسه.',
   },
   en: {
     title: 'Hiwar',
     subtitle: 'Demo',
-    scenario: 'Scenario',
-    scenarioHint: 'Changing the scenario starts a new conversation.',
     otherLocale: { locale: 'ar', name: 'العربية' },
-    live: 'Live · Groq',
-    liveIntroTitle: 'A live reply from a Groq model',
-    liveIntro: "Ask anything. Your message goes to a Groq model through this site's server; replies are short and the demo has usage limits. Don't send personal data.",
-    introTitle: 'A demo with recorded replies',
-    intro: "Whatever you ask, you get the chosen scenario's reply. Its question is ready in the box below: send it as it is or write your own.",
+    newChat: 'New chat',
+    backToLive: 'Back to live chat',
+    liveIntroTitle: 'Ask a real model',
+    liveIntro: "Type anything or pick a suggestion. Your message goes to a Groq model through this site's server; replies are short and the demo has usage limits. Don't send personal data.",
+    tryTitle: 'Try a question',
+    prompts: [
+      'Explain useEffect vs useLayoutEffect, briefly',
+      'Compare Next.js and Vite in a table',
+      'Write a TypeScript function that formats a price in Arabic, with a short explanation',
+      'A nested learning plan for React',
+      'Write an Arabic paragraph that mixes in English words like useState and props',
+    ],
+    recordedTitle: "Recorded examples for what a text model alone can't do",
+    recorded: [
+      { id: 'en-tool-error', label: 'A tool call that fails' },
+      { id: 'en-approval', label: 'A request for approval' },
+      { id: 'ar-citations', label: 'Sources (Arabic reply)' },
+      { id: 'ar-error', label: 'A failed reply with Retry (Arabic)' },
+    ],
+    introTitle: 'A recorded example',
+    intro: 'Its question is ready in the box below: send it as it is or write your own, and you get the same recorded reply.',
   },
 } as const;
 
+const chipClass =
+  'rounded-full border border-input bg-card px-3 py-1.5 text-start text-[13px] leading-5 outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
+const buttonClass =
+  'shrink-0 rounded-full border border-input px-3 py-1 text-[13px] leading-5 font-medium outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50';
+
+/** Which conversation is on screen: the live model (`scenarioId` is null) or one recorded scenario. `run` restarts it. */
+interface Mode {
+  scenarioId: string | null;
+  /** A recorded scenario picked from a suggestion sends its question at once; one opened by link waits in the box. */
+  autoSend: boolean;
+  run: number;
+}
+
 /**
- * The demo page's client side (T1.7, moved to /{locale}/demo in R3): a header with the scenario picker and the language switch,
- * then one conversation on the replay route (D9). Each scenario is its own conversation.
+ * The demo page's client side. It opens on a live Groq conversation (D20) with suggestions: questions
+ * for the model, and recorded examples (tool call, approval, sources, error) for what a model without
+ * tools can't produce (D9's replay route, /api/chat). A recorded scenario can also be opened by link,
+ * `?scenario=<id>`, with its question waiting in the box; the tests and the docs use that.
  */
-export function ChatDemo({ locale, scenarios }: { locale: Locale; scenarios: readonly Scenario[] }) {
+export function ChatDemo({ locale, scenarios, initialScenario }: { locale: Locale; scenarios: readonly Scenario[]; initialScenario?: string }) {
   const text = copy[locale];
-  const [scenarioId, setScenarioId] = useState(() => (scenarios.find((s) => s.locale === locale) ?? scenarios[0])!.id);
-  const scenario = scenarios.find((s) => s.id === scenarioId); // none: the live entry
-  const pickerId = useId();
-  const hintId = useId();
+  const [mode, setMode] = useState<Mode>({ scenarioId: initialScenario ?? null, autoSend: false, run: 0 });
+  const scenario = scenarios.find((s) => s.id === mode.scenarioId);
+  const live = scenario === undefined;
+  const restart = (next: Partial<Mode>) => setMode((prev) => ({ scenarioId: null, autoSend: false, ...next, run: prev.run + 1 }));
 
   return (
     <HiwarProvider locale={locale}>
       {/* h-dvh follows the visible height as a phone's keyboard and toolbars come and go; the side padding keeps the page out of a notch in landscape (both sides, so it reads the same in RTL). */}
       <div className="flex h-dvh flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
-        {/* Below 360 px the scenario picker drops to a row of its own, so its title isn't cut short (T1.7). */}
-        <header className="flex shrink-0 items-center justify-between gap-4 border-b bg-card px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-4 max-[359px]:flex-wrap max-[359px]:gap-y-3 sm:px-6">
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b bg-card px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-4 sm:px-6">
           <div className="flex shrink-0 items-center gap-2">
             <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-primary">
               <SparkleIcon className="size-4" />
@@ -82,41 +121,11 @@ export function ChatDemo({ locale, scenarios }: { locale: Locale; scenarios: rea
             <p className="text-xs leading-4 text-muted-foreground max-sm:hidden">{text.subtitle}</p>
           </div>
 
-          <div className="flex min-w-0 items-center gap-3 max-[359px]:contents">
-            <label htmlFor={pickerId} className="text-[13px] leading-5 font-medium text-muted-foreground max-sm:sr-only">
-              {text.scenario}
-            </label>
-            <div className="relative min-w-0 max-[359px]:order-last max-[359px]:w-full">
-              <select
-                id={pickerId}
-                aria-describedby={hintId}
-                value={scenarioId}
-                onChange={(event) => setScenarioId(event.target.value)}
-                className="w-full max-w-60 appearance-none max-[359px]:max-w-none truncate rounded-full border border-input bg-card py-1 ps-3 pe-8 text-[13px] leading-5 font-medium outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                <option value={LIVE_ID} lang={locale}>
-                  {text.live}
-                </option>
-                {scenarios.map((s) => (
-                  <option key={s.id} value={s.id} lang={s.locale}>
-                    {s.title}
-                  </option>
-                ))}
-              </select>
-              <ChevronDownIcon
-                aria-hidden
-                className="pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-              />
-            </div>
-            <p id={hintId} hidden>
-              {text.scenarioHint}
-            </p>
-            <Link
-              href={`/${text.otherLocale.locale}/demo`}
-              hrefLang={text.otherLocale.locale}
-              lang={text.otherLocale.locale}
-              className="shrink-0 rounded-full border border-input px-3 py-1 text-[13px] leading-5 font-medium outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
+          <div className="flex min-w-0 items-center gap-3">
+            <button type="button" onClick={() => restart({})} className={buttonClass}>
+              {live ? text.newChat : text.backToLive}
+            </button>
+            <Link href={`/${text.otherLocale.locale}/demo`} hrefLang={text.otherLocale.locale} lang={text.otherLocale.locale} className={buttonClass}>
               {text.otherLocale.name}
             </Link>
             <ThemeSwitch locale={locale} />
@@ -124,14 +133,11 @@ export function ChatDemo({ locale, scenarios }: { locale: Locale; scenarios: rea
         </header>
 
         <Conversation
-          key={scenarioId}
+          key={`${mode.scenarioId ?? 'live'}-${mode.run}`}
           scenario={scenario}
-          intro={
-            <div className="flex max-w-[68ch] flex-col gap-1">
-              <p className="font-semibold">{scenario ? text.introTitle : text.liveIntroTitle}</p>
-              <p className="text-muted-foreground">{scenario ? text.intro : text.liveIntro}</p>
-            </div>
-          }
+          autoSend={mode.autoSend}
+          locale={locale}
+          onRecorded={(id) => restart({ scenarioId: id, autoSend: true })}
         />
       </div>
     </HiwarProvider>
@@ -139,12 +145,74 @@ export function ChatDemo({ locale, scenarios }: { locale: Locale; scenarios: rea
 }
 
 /**
- * One conversation: in a recorded scenario, or (no scenario) with the live model. Picking another entry
+ * One conversation: with the live model (no scenario) or in a recorded scenario. Starting another
  * unmounts it, and useChat stops a reply that is still streaming when its component unmounts (@ai-sdk/react 4).
  * The live model reads text only, so the live conversation has no attachments.
  */
-function Conversation({ scenario, intro }: { scenario: Scenario | undefined; intro: ReactNode }) {
+function Conversation({
+  scenario,
+  autoSend,
+  locale,
+  onRecorded,
+}: {
+  scenario: Scenario | undefined;
+  autoSend: boolean;
+  locale: Locale;
+  onRecorded: (scenarioId: string) => void;
+}) {
+  const text = copy[locale];
   const chat = useHiwarChat({ api: scenario ? `/api/chat?scenario=${scenario.id}&delay=${REPLY_DELAY_MS}` : '/api/live' });
+
+  // A recorded example picked from a suggestion asks its question at once (once: effects run twice in development).
+  const sent = useRef(false);
+  const { send } = chat;
+  useEffect(() => {
+    if (!autoSend || !scenario || sent.current) return;
+    sent.current = true;
+    send(scenario.prompt);
+  }, [autoSend, scenario, send]);
+
+  const intro: ReactNode = scenario ? (
+    <div className="flex max-w-[68ch] flex-col gap-1">
+      <p className="font-semibold">{text.introTitle}</p>
+      <p className="text-muted-foreground">{text.intro}</p>
+    </div>
+  ) : (
+    <div className="flex max-w-[68ch] flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <p className="font-semibold">{text.liveIntroTitle}</p>
+        <p className="text-muted-foreground">{text.liveIntro}</p>
+      </div>
+      <section aria-labelledby="try-title" className="flex flex-col gap-2">
+        <h2 id="try-title" className="text-[13px] leading-5 font-medium text-muted-foreground">
+          {text.tryTitle}
+        </h2>
+        <ul className="flex flex-wrap gap-2">
+          {text.prompts.map((prompt) => (
+            <li key={prompt}>
+              <button type="button" onClick={() => send(prompt)} className={chipClass}>
+                {prompt}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section aria-labelledby="recorded-title" className="flex flex-col gap-2">
+        <h2 id="recorded-title" className="text-[13px] leading-5 font-medium text-muted-foreground">
+          {text.recordedTitle}
+        </h2>
+        <ul className="flex flex-wrap gap-2">
+          {text.recorded.map((example) => (
+            <li key={example.id}>
+              <button type="button" onClick={() => onRecorded(example.id)} className={chipClass}>
+                {example.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
 
   return (
     <main className="flex min-h-0 flex-1 flex-col">
@@ -164,7 +232,7 @@ function Conversation({ scenario, intro }: { scenario: Scenario | undefined; int
           onSend={chat.send}
           onStop={chat.stop}
           awaitingApproval={hasPendingApproval(chat.messages)}
-          defaultValue={scenario?.prompt}
+          defaultValue={autoSend ? undefined : scenario?.prompt}
           attachments={scenario !== undefined}
         />
       </div>

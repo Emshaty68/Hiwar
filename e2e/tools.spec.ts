@@ -13,12 +13,10 @@ import type { Locale } from '../registry/hiwar/core/types';
  * test can't catch without flaking. The Storybook specs draw it.
  */
 const REPLY_TIMEOUT = { timeout: 15_000 };
-const pickerLabel = { ar: 'السيناريو', en: 'Scenario' } as const;
 
 async function ask(page: Page, locale: Locale, scenario: 'ar-tool' | 'en-tool-error') {
   const strings = createStrings(locale);
-  await page.goto(`/${locale}/demo`);
-  await page.getByRole('combobox', { name: pickerLabel[locale] }).selectOption(scenario);
+  await page.goto(`/${locale}/demo?scenario=${scenario}`);
   const box = page.getByRole('textbox', { name: strings.composerPlaceholder });
   await expect(box).toHaveValue(fixtures[scenario].prompt);
   await box.press('Enter');

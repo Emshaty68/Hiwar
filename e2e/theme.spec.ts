@@ -80,6 +80,8 @@ for (const locale of ['ar', 'en'] as const) {
       const empty = await new AxeBuilder({ page }).analyze();
       expect(empty.violations.map((v) => v.id)).toEqual([]);
 
+      // A recorded reply (opened by link, its question in the box) for the second check.
+      await page.goto(`/${locale}/demo?scenario=${locale}-basic`);
       await page.getByRole('button', { name: /^(Send|إرسال)$/ }).click();
       await expect(page.getByRole('button', { name: /^(Retry|إعادة المحاولة)$/ })).toBeVisible({ timeout: 20_000 });
       const replied = await new AxeBuilder({ page }).analyze();

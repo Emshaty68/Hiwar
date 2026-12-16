@@ -15,7 +15,6 @@ import type { Locale } from '../registry/hiwar/core/types';
  * catch without flaking: the tests that look at it hold the second request until they have looked.
  */
 const REPLY_TIMEOUT = { timeout: 15_000 };
-const pickerLabel = { ar: 'السيناريو', en: 'Scenario' } as const;
 type Scenario = 'ar-approval' | 'en-approval';
 const locales: Record<Scenario, Locale> = { 'ar-approval': 'ar', 'en-approval': 'en' };
 /** The tool each scenario's request is for, which the end-of-reply announcement names (T5.1). */
@@ -30,8 +29,7 @@ const approvedAt = {
 async function open(page: Page, scenario: Scenario) {
   const locale = locales[scenario];
   const strings = createStrings(locale);
-  await page.goto(`/${locale}/demo`);
-  await page.getByRole('combobox', { name: pickerLabel[locale] }).selectOption(scenario);
+  await page.goto(`/${locale}/demo?scenario=${scenario}`);
   const box = page.getByRole('textbox', { name: strings.composerPlaceholder });
   await expect(box).toHaveValue(fixtures[scenario].prompt);
   const replies = page.locator('[data-hiwar="message"][data-role="assistant"]');
