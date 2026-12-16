@@ -6,6 +6,11 @@ Hiwar is a shadcn registry, so a version describes the registry items at that gi
 
 ## [Unreleased]
 
+### Changed
+
+- **Demo video**: re-recorded for the live demo (42 seconds, no captions): a live Groq answer, sources, an approval request, English, and the dark theme.
+- **Docs**: the internal planning files (the implementation plan, the audit, the task list, the workflow policy, the status review and the Streamdown spike) are no longer in the repository. The test and CI notes from the workflow file moved to `docs/TESTING.md`.
+
 ### Added
 
 - **Favicon**: the site has an icon now, two speech bubbles on the teal accent (`icon.svg`, `favicon.ico`, and `apple-icon.png` for iPhone home screens).

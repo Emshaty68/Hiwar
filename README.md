@@ -9,9 +9,9 @@ An Arabic-first kit of React components for AI chat interfaces: streaming answer
 
 > **Site:** [hiwar-mu.vercel.app](https://hiwar-mu.vercel.app) · **Demo:** [Arabic](https://hiwar-mu.vercel.app/ar/demo), [English](https://hiwar-mu.vercel.app/en/demo) · [Docs](https://hiwar-mu.vercel.app/en/docs) · [Storybook](https://hiwar-mu.vercel.app/storybook/) · [Registry](https://hiwar-mu.vercel.app/r/registry.json) · **v0.3.0**, [MIT](LICENSE)
 
-[![The demo video: an Arabic approval request, with the caption "A tool call can wait for a person's approval"](docs/images/demo-video-poster.png)](public/demo/hiwar-demo.mp4)
+[![The demo video: an Arabic approval request waiting for a person's answer](docs/images/demo-video-poster.png)](public/demo/hiwar-demo.mp4)
 
-▶ **[Watch the 52-second demo](public/demo/hiwar-demo.mp4)**: Arabic replies streaming with sources, a table with Stop and Retry, an approval request, English with a failed tool call, and the dark theme. [Shot list](docs/DEMO-VIDEO.md).
+▶ **[Watch the 42-second demo](public/demo/hiwar-demo.mp4)**: a live answer from a real model, Arabic sources, an approval request, English, and the dark theme. [Shot list](docs/DEMO-VIDEO.md).
 
 ## The problem
 
@@ -131,7 +131,7 @@ As of v0.3.0 (2026-12-14):
 | `pnpm typecheck` | Generates Next.js route types, then runs `tsc` |
 | `pnpm test` | Unit and component tests (Vitest + Testing Library) |
 | `pnpm e2e` | Builds the app and Storybook, then runs Playwright: the demo on desktop and on a phone, and Storybook (first time: `pnpm exec playwright install chromium`) |
-| `pnpm visual:baseline`, then `pnpm visual` | Screenshots of every fixture in both directions: the first writes your machine's baselines, the second compares with them ([docs/WORKFLOW.md](docs/WORKFLOW.md#visual-tests-d10)) |
+| `pnpm visual:baseline`, then `pnpm visual` | Screenshots of every fixture in both directions: the first writes your machine's baselines, the second compares with them ([docs/TESTING.md](docs/TESTING.md#visual-tests-d10)) |
 | `pnpm build` | Production build |
 | `pnpm storybook` | Component workbench at http://localhost:6006, with Locale, Direction and Theme in the toolbar |
 | `pnpm registry:build` | Writes the registry JSON to `public/r` |
@@ -152,7 +152,7 @@ It is deployed at [hiwar-mu.vercel.app](https://hiwar-mu.vercel.app).
 
 ## Project docs
 
-[Changelog](CHANGELOG.md) · [Competitors](docs/COMPETITORS.md) · [Backlog](docs/BACKLOG.md) · [Audit](docs/AUDIT.md) · [Architecture](docs/ARCHITECTURE.md) · [Design](docs/DESIGN.md) · [Tasks](docs/TASKS.md) · [Workflow](docs/WORKFLOW.md) · [Decisions](docs/DECISIONS.md)
+[Changelog](CHANGELOG.md) · [Competitors](docs/COMPETITORS.md) · [Backlog](docs/BACKLOG.md) · [Architecture](docs/ARCHITECTURE.md) · [Design](docs/DESIGN.md) · [Testing](docs/TESTING.md) · [Decisions](docs/DECISIONS.md)
 
 ## License
 

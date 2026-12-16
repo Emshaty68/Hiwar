@@ -34,7 +34,7 @@ import { rehypeDir } from './rehype-dir';
 
 /**
  * Renders assistant markdown with Streamdown, set up for Arabic and English
- * (docs/spikes/streamdown.md, conditions A1–A5; D14).
+ * (the Streamdown spike, conditions A1–A5; D14).
  */
 export interface MarkdownProps {
   /** The markdown to render. May be partial while `streaming`. */

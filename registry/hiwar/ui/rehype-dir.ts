@@ -2,7 +2,7 @@ import { strongDirection } from '../core/direction';
 
 /**
  * Rehype plugin: per-element text direction, in streaming mode too
- * (docs/spikes/streamdown.md, conditions A1 and A2).
+ * (the Streamdown spike, conditions A1 and A2).
  *
  * Streamdown in streaming mode only sets `dir` once per top-level block, so a list mixing
  * Arabic and English items gets a single direction. This plugin gives each paragraph, list

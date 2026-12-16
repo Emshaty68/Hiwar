@@ -6,7 +6,7 @@ import { type Combo, storyUrl } from '../storybook/story-url';
  * T2.2 (D10): a screenshot of every fixture in both directions, from the fixture gallery
  * (fixtures/fixtures.stories.tsx). CI compares them with the Linux baselines committed in
  * e2e/__screenshots__/linux; on your machine, `pnpm visual:baseline` then `pnpm visual`
- * compare against your own (docs/WORKFLOW.md "Visual tests").
+ * compare against your own (docs/TESTING.md "Visual tests").
  */
 const directions: Combo[] = [
   { locale: 'ar', dir: 'rtl', theme: 'light' },

@@ -14,11 +14,11 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   // Screenshots are per platform (D10): CI compares with e2e/__screenshots__/linux (committed),
-  // your machine with its own folder (git-ignored). docs/WORKFLOW.md "Visual tests".
+  // your machine with its own folder (git-ignored). docs/TESTING.md "Visual tests".
   snapshotPathTemplate: '{testDir}/__screenshots__/{platform}/{testFilePath}/{arg}{ext}',
   // CI never writes a missing baseline: Linux baselines come from the "Update visual baselines" workflow.
   updateSnapshots: isCI ? 'none' : 'default',
-  // Chromium only (docs/WORKFLOW.md); the `mobile` project is Chromium with a phone's viewport and touch.
+  // Chromium only (docs/TESTING.md); the `mobile` project is Chromium with a phone's viewport and touch.
   projects: [
     {
       name: 'app',

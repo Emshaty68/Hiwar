@@ -12,7 +12,7 @@
  * never has to process the reply again for it (its memo doesn't compare plugin lists anyway).
  *
  * Appended after Streamdown's default rehype plugins, like `rehypeDir`, so it runs on the
- * sanitized tree. The spike did this in remark (docs/spikes/streamdown.md, appendix), but then the
+ * sanitized tree. The spike did this in remark (the Streamdown spike, appendix), but then the
  * element has to pass sanitize through Streamdown's `allowedTags`, which Streamdown 2.8 applies
  * only with its default rehype plugins (ours add `rehypeDir`) and which turns off its incremental
  * repair of streaming markdown. After sanitize neither matters, and a `<hiwar-citation>` written
