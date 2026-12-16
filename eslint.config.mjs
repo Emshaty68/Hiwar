@@ -46,6 +46,8 @@ const eslintConfig = defineConfig([
     },
   },
   globalIgnores([
+    // examples/ are their own apps, with their own lint and types: run them from there.
+    'examples/**',
     '.next/**',
     'out/**',
     'build/**',
