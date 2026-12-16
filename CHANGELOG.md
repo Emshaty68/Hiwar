@@ -6,16 +6,25 @@ Hiwar is a shadcn registry, so a version describes the registry items at that gi
 
 ## [Unreleased]
 
-### Changed
+## [0.4.0] - 2026-12-16
 
-- **Demo video**: re-recorded for the live demo (42 seconds, no captions): a live Groq answer, sources, an approval request, English, and the dark theme.
-- **Docs**: the internal planning files (the implementation plan, the audit, the task list, the workflow policy, the status review and the Streamdown spike) are no longer in the repository. The test and CI notes from the workflow file moved to `docs/TESTING.md`.
+The demo talks to a real model, and there is a small example app that does the same.
+
+The registry items are the same as in 0.3.0, apart from the `thread` fix below and a few changed code comments: nothing in your app needs to change.
 
 ### Added
 
-- **Favicon**: the site has an icon now, two speech bubbles on the teal accent (`icon.svg`, `favicon.ico`, and `apple-icon.png` for iPhone home screens).
+- **Live demo**: the demo opens on a live chat that answers with a real Groq model through `POST /api/live`, with five suggested questions in the page's language. Four recorded examples (tool call, approval, sources, error), which a text model alone can't produce, start from suggestions; `New chat` and `Back to live chat` in the header start over; `?scenario=<id>` opens any recorded scenario with its question in the box. The route limits the conversation (12 messages, 2,000 characters each, text only) and the reply (1,024 tokens), picks the model on the server and keeps `GROQ_API_KEY` there. Without the key the chat says it is not set up. Hiwar itself still imports no provider (D20).
 - **Example**: `examples/groq-nextjs` is a small standalone Next.js app: Hiwar's `thread`, `composer` and `ai-sdk-adapter` (installed with `shadcn add`) on a route that streams from Groq. It has its own `package.json`, `.env.example` and README, and imports nothing from the website.
-- **Live demo**: the demo opens on a live chat that answers with a real Groq model through `POST /api/live`, with five suggested questions in the page's language. The scenario dropdown is gone: four recorded examples (tool call, approval, sources, error), which a text model alone can't produce, start from suggestions, `New chat` and `Back to live chat` in the header start over, and `?scenario=<id>` still opens any recorded scenario with its question in the box. The route limits the conversation (12 messages, 2,000 characters each, text only) and the reply (1,024 tokens), picks the model on the server and keeps `GROQ_API_KEY` there. Needs `GROQ_API_KEY` set; without it the entry says it is not set up. The recorded scenarios and `/api/chat` are unchanged. Hiwar itself still imports no provider (D20).
+- **Favicon**: the site has an icon now, two speech bubbles on the teal accent (`icon.svg`, `favicon.ico`, and `apple-icon.png` for iPhone home screens).
+- **Phone header**: the header links are in a menu on small screens.
+
+### Changed
+
+- **Demo video**: re-recorded for the live demo (42 seconds, no captions).
+- **Theme**: the chosen theme is kept when you switch language.
+- **Links**: only external links open in a new tab.
+- **Docs**: the internal planning files (the implementation plan, the audit, the task list, the workflow policy, the status review and the Streamdown spike) are no longer in the repository. The test and CI notes from the workflow file moved to `docs/TESTING.md`.
 
 ### Fixed
 

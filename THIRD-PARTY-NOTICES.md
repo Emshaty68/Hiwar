@@ -21,7 +21,7 @@ The kit itself ships no fonts. Components read `--font-sans` and `--font-mono`, 
 
 ## npm dependencies
 
-Installing registry items adds npm packages to your app. Each comes with its own license in `node_modules`, and none of their code is copied into this repository. As of v0.3.0:
+Installing registry items adds npm packages to your app. Each comes with its own license in `node_modules`, and none of their code is copied into this repository. As of v0.4.0 (the registry items' dependencies have not changed since v0.3.0):
 
 - **MIT:** `react`, `next`, `radix-ui`, `use-stick-to-bottom`, `tw-animate-css`, `zod`, `cn`, `shadcn`
 - **Apache-2.0:** `streamdown`, `@streamdown/code`, `ai`, `@ai-sdk/react`, `class-variance-authority`
