@@ -71,7 +71,7 @@ export async function POST(request: Request) {
 
       <H2 id="groq">A real model: Groq</H2>
       <P>
-        Hiwar is a UI library, not a model or a backend: it shows what a server sends. The live entry in the <A href="/en/demo">demo</A> is one such server. The
+        Hiwar is a UI library, not a model or a backend: it shows what a server sends. The <A href="/en/demo">demo</A> opens on one such server: a live chat, with suggested questions and a few recorded examples for what a model alone can&apos;t show. The
         page&apos;s <C>useHiwarChat</C> posts to a route handler, and the route asks a <A href="https://console.groq.com/">Groq</A> model for the reply through the AI SDK&apos;s{' '}
         <C>@ai-sdk/groq</C> provider. Nothing in Hiwar&apos;s own files imports Groq, and the adapter is the same one the recorded scenarios use.
       </P>

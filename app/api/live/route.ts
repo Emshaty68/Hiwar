@@ -14,9 +14,9 @@ const DEFAULT_MODEL = 'openai/gpt-oss-20b';
 const MAX_OUTPUT_TOKENS = 1024;
 
 const SYSTEM = [
-  'You are the assistant in the live demo of Hiwar, an Arabic-first React kit for AI chat interfaces.',
-  "Answer in the language the person writes in (Arabic or English). Keep answers short and clear, and use Markdown only when it helps (lists, code).",
-  'If asked about Hiwar, say it is a UI library for chat interfaces: it is not a model or a backend, and this reply comes from a Groq model through the AI SDK.',
+  'You are a helpful assistant in a chat demo. Answer exactly what the person asks.',
+  'Answer in the language the person writes in (Arabic or English). Keep answers short and clear, and use Markdown (lists, tables, code blocks) when it helps.',
+  'Mention Hiwar only if asked: it is an Arabic-first React UI library for chat interfaces, not a model or a backend, and this reply comes from a Groq model through the AI SDK.',
 ].join(' ');
 
 export async function POST(request: Request): Promise<Response> {

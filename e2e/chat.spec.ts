@@ -17,7 +17,6 @@ import { scrollUpByWheel } from './scroll';
 const pages: {
   locale: Locale;
   scenario: ScenarioId;
-  pickerLabel: string;
   firstSentence: string;
   lastLine: string;
   followUp: string;
@@ -25,7 +24,6 @@ const pages: {
   {
     locale: 'ar',
     scenario: 'ar-basic',
-    pickerLabel: 'السيناريو',
     firstSentence: 'دالة التنظيف هي الدالة التي تُرجعها من useEffect.',
     lastLine: 'عند إزالة مستمعي الأحداث (event listeners).',
     followUp: 'سؤال آخر',
@@ -33,7 +31,6 @@ const pages: {
   {
     locale: 'en',
     scenario: 'en-basic',
-    pickerLabel: 'Scenario',
     firstSentence: 'A cleanup function is the function you return from useEffect.',
     lastLine: 'In Arabic it is often called دالة التنظيف.',
     followUp: 'Another question',
@@ -61,10 +58,9 @@ const distanceFromBottom = (scroller: Locator) =>
 
 for (const p of pages) {
   test(`/${p.locale}: Enter sends the scenario's question; the reply streams, then completes`, async ({ page }) => {
-    await page.goto(`/${p.locale}/demo`);
+    await page.goto(`/${p.locale}/demo?scenario=${p.scenario}`);
     const d = demo(page, p.locale);
     const fixture = fixtures[p.scenario];
-    await expect(page.getByRole('combobox', { name: p.pickerLabel })).toHaveValue(p.scenario);
     await expect(d.box).toHaveValue(fixture.prompt);
 
     await d.box.press('Enter');
@@ -83,7 +79,7 @@ for (const p of pages) {
   });
 
   test(`/${p.locale}: Stop mid-stream leaves the reply "stopped"; the next reply still completes`, async ({ page }) => {
-    await page.goto(`/${p.locale}/demo`);
+    await page.goto(`/${p.locale}/demo?scenario=${p.scenario}`);
     const d = demo(page, p.locale);
     await d.box.press('Enter');
     const first = d.replies.first();
@@ -105,7 +101,7 @@ for (const p of pages) {
   });
 
   test(`/${p.locale}: axe finds no violations, before and after a reply`, async ({ page }) => {
-    await page.goto(`/${p.locale}/demo`);
+    await page.goto(`/${p.locale}/demo?scenario=${p.scenario}`);
     const d = demo(page, p.locale);
     const violations: string[] = [];
     const check = async (label: string) => {
@@ -122,10 +118,9 @@ for (const p of pages) {
 }
 
 test('/ar: a failed reply stays failed; Retry, under the latest reply only, gets the whole reply', async ({ page }) => {
-  await page.goto('/ar/demo');
+  await page.goto('/ar/demo?scenario=ar-error');
   const d = demo(page, 'ar');
   const { prompt, reply, retry } = fixtures['ar-error'];
-  await page.getByRole('combobox', { name: 'السيناريو' }).selectOption('ar-error');
   await expect(d.box).toHaveValue(prompt);
   await d.box.press('Enter');
   const first = d.replies.first();
@@ -154,7 +149,7 @@ test('/ar: a failed reply stays failed; Retry, under the latest reply only, gets
 });
 
 test('/en: Retry after Stop gets the whole reply, in place of the stopped one', async ({ page }) => {
-  await page.goto('/en/demo');
+  await page.goto('/en/demo?scenario=en-basic');
   const d = demo(page, 'en');
   const { firstSentence: opening, lastLine } = pages[1]!;
   await d.box.press('Enter');
@@ -173,9 +168,8 @@ test.describe('the clipboard', () => {
   test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
   test('/ar: Copy puts the reply’s markdown on the clipboard, its sources listed at the end', async ({ page }) => {
-    await page.goto('/ar/demo');
+    await page.goto('/ar/demo?scenario=ar-citations');
     const d = demo(page, 'ar');
-    await page.getByRole('combobox', { name: 'السيناريو' }).selectOption('ar-citations');
     await d.box.press('Enter');
     await expect(d.replies).toHaveAttribute('data-status', 'complete', REPLY_TIMEOUT);
 
@@ -193,7 +187,7 @@ test.describe('a short window', () => {
   test.use({ viewport: { width: 1280, height: 600 } });
 
   test('/ar: scrolling up while a reply streams stops the thread from following it', async ({ page }) => {
-    await page.goto('/ar/demo');
+    await page.goto('/ar/demo?scenario=ar-basic');
     const d = demo(page, 'ar');
     const jump = page.getByRole('button', { name: d.strings.jumpToLatest });
     await d.box.press('Enter');
@@ -215,26 +209,32 @@ test.describe('a short window', () => {
   });
 });
 
-test('/en: picking another scenario stops the reply and starts a new conversation with its question', async ({ page }) => {
+test('/en: going back to the live chat stops a recorded reply and starts a new conversation', async ({ page }) => {
   const aborted: string[] = [];
   page.on('requestfailed', (request) => {
     const url = new URL(request.url());
     if (url.pathname === '/api/chat') aborted.push(url.searchParams.get('scenario') ?? '');
   });
-  await page.goto('/en/demo');
+  await page.goto('/en/demo?scenario=en-basic');
   const d = demo(page, 'en');
   await d.box.press('Enter');
   await expect(d.replies).toHaveAttribute('data-status', 'streaming');
 
-  await page.getByRole('combobox', { name: 'Scenario' }).selectOption('ar-code');
+  await page.getByRole('button', { name: 'Back to live chat' }).click();
   await expect(page.locator('[data-hiwar="message"]')).toHaveCount(0);
   await expect.poll(() => aborted).toEqual(['en-basic']);
+  await expect(d.box).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'New chat' })).toBeVisible();
+});
+
+test('/en: an Arabic reply in the English page runs its prose right-to-left and its code left-to-right', async ({ page }) => {
+  await page.goto('/en/demo?scenario=ar-code');
+  const d = demo(page, 'en');
   await expect(d.box).toHaveValue(fixtures['ar-code'].prompt);
   await expect(d.box).toHaveAttribute('dir', 'rtl');
 
   await d.box.press('Enter');
   await expect(d.replies).toHaveAttribute('data-status', 'complete', REPLY_TIMEOUT);
-  // An Arabic reply in the English page: its prose runs right-to-left, its code left-to-right.
   await expect(d.replies.getByText('إليك مثالًا يوقف المؤقت عند إزالة المكوّن:')).toHaveCSS('direction', 'rtl');
   await expect(d.replies.locator('[data-streamdown="code-block"]')).toHaveCSS('direction', 'ltr');
 });

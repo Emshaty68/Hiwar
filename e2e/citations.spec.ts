@@ -11,16 +11,12 @@ import { createStrings } from '../registry/hiwar/core/strings';
  */
 const REPLY_TIMEOUT = { timeout: 15_000 };
 
-for (const [locale, pickerLabel] of [
-  ['ar', 'السيناريو'],
-  ['en', 'Scenario'],
-] as const) {
+for (const locale of ['ar', 'en'] as const) {
   test(`/${locale}: ar-citations shows markers for [1] and [2], their previews, and the sources under the reply`, async ({
     page,
   }) => {
     const strings = createStrings(locale);
-    await page.goto(`/${locale}/demo`);
-    await page.getByRole('combobox', { name: pickerLabel }).selectOption('ar-citations');
+    await page.goto(`/${locale}/demo?scenario=ar-citations`);
     const box = page.getByRole('textbox', { name: strings.composerPlaceholder });
     await expect(box).toHaveValue(fixtures['ar-citations'].prompt);
     await box.press('Enter');

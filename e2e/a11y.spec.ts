@@ -12,7 +12,10 @@ import type { Locale } from '../registry/hiwar/core/types';
  * every control, in the page's language. Every story is checked by e2e/storybook/axe-matrix.spec.ts.
  */
 const REPLY_TIMEOUT = { timeout: 20_000 };
-const pickerLabel = { ar: 'السيناريو', en: 'Scenario' } as const;
+/** The header's button while a recorded scenario is open: it leads back to the live chat. */
+const backLabel = { ar: 'العودة إلى المحادثة الحيّة', en: 'Back to live chat' } as const;
+/** The recorded scenario the keyboard and layout tests start in (the demo itself opens on the live chat, D20). */
+const firstScenario = { ar: 'ar-basic', en: 'en-basic' } as const;
 const themeLabel = { ar: 'الوضع الداكن', en: 'Dark theme' } as const;
 const locales: Locale[] = ['ar', 'en'];
 /** The tool each approval scenario stops at (fixtures/ar-approval.ts, fixtures/en-approval.ts). */
@@ -24,13 +27,13 @@ function demo(page: Page, locale: Locale) {
     strings,
     box: page.getByRole('textbox', { name: strings.composerPlaceholder }),
     send: page.getByRole('button', { name: strings.send, exact: true }),
-    picker: page.getByRole('combobox', { name: pickerLabel[locale] }),
     replies: page.locator('[data-hiwar="message"][data-role="assistant"]'),
     questions: page.locator('[data-hiwar="message"][data-role="user"]'),
     announcer: page.locator('[data-hiwar="announcer"]'),
     hold: page.locator('[data-hiwar="composer-hold"]'),
     async choose(id: ScenarioId) {
-      await this.picker.selectOption(id);
+      // A recorded scenario opens by link, with its question in the box.
+      await page.goto(`/${locale}/demo?scenario=${id}`);
       await expect(this.box).toHaveValue(fixtures[id].prompt);
     },
     /** Sends what the box has and waits until the newest reply is no longer streaming. */
@@ -159,14 +162,14 @@ for (const locale of locales) {
     });
 
     test('Tab walks the whole page once, in reading order, and every stop shows that it has focus', async ({ page }) => {
-      await page.goto(`/${locale}/demo`);
+      await page.goto(`/${locale}/demo?scenario=${firstScenario[locale]}`);
       await noTransitions(page);
       const d = demo(page, locale);
 
       const fresh = await walkByTab(page);
       expect(fresh.map((s) => s.name)).toEqual([
         locale === 'ar' ? 'حوار' : 'Hiwar',
-        pickerLabel[locale],
+        backLabel[locale],
         locale === 'ar' ? 'English' : 'العربية',
         themeLabel[locale],
         strings.conversation,
@@ -177,6 +180,7 @@ for (const locale of locales) {
 
       // After a reply there are more stops, all inside the conversation, before the box.
       await d.choose(locale === 'ar' ? 'ar-basic' : 'en-basic');
+      await noTransitions(page); // choose() loads the page again
       await d.ask(1);
       // Start the next walk from the top of the page again.
       await page.evaluate(() => {
@@ -199,7 +203,7 @@ for (const locale of locales) {
     });
 
     test('a conversation by keyboard alone: ask, Retry, Edit and send, Edit and Escape', async ({ page }) => {
-      await page.goto(`/${locale}/demo`);
+      await page.goto(`/${locale}/demo?scenario=${firstScenario[locale]}`);
       await noTransitions(page);
       const d = demo(page, locale);
       const requests: string[] = [];
@@ -244,6 +248,7 @@ for (const locale of locales) {
       await noTransitions(page);
       const d = demo(page, locale);
       await d.choose(id);
+      await noTransitions(page); // choose() loads the page again
       await pressUntilFocused(page, strings.composerPlaceholder);
       await page.keyboard.press('Enter');
       const request = page.locator('[data-hiwar="approval"]').last();
