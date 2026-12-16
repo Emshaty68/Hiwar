@@ -22,6 +22,9 @@ export interface Scenario {
 /** Before each chunk: slow enough to watch a reply stream and to press Stop (about 4 s a reply). */
 const REPLY_DELAY_MS = 80;
 
+/** The picker's entry for a real model (Groq, through /api/live). Every other entry is a recorded scenario. */
+const LIVE_ID = 'live';
+
 const copy = {
   ar: {
     title: 'حوار',
@@ -29,6 +32,9 @@ const copy = {
     scenario: 'السيناريو',
     scenarioHint: 'تغيير السيناريو يبدأ محادثة جديدة.',
     otherLocale: { locale: 'en', name: 'English' },
+    live: 'مباشر · Groq',
+    liveIntroTitle: 'ردّ حيّ من نموذج Groq',
+    liveIntro: 'اكتب أي سؤال. تصل رسالتك إلى نموذج من Groq عبر خادم هذا الموقع، والردود قصيرة وللعرض حدود للاستخدام. لا ترسل بيانات شخصية.',
     introTitle: 'هذا عرض بردود مسجّلة',
     intro: 'أي سؤال تكتبه يُعيد رد السيناريو المختار. سؤاله جاهز في المربع أدناه: أرسله كما هو أو اكتب سؤالك.',
   },
@@ -38,6 +44,9 @@ const copy = {
     scenario: 'Scenario',
     scenarioHint: 'Changing the scenario starts a new conversation.',
     otherLocale: { locale: 'ar', name: 'العربية' },
+    live: 'Live · Groq',
+    liveIntroTitle: 'A live reply from a Groq model',
+    liveIntro: "Ask anything. Your message goes to a Groq model through this site's server; replies are short and the demo has usage limits. Don't send personal data.",
     introTitle: 'A demo with recorded replies',
     intro: "Whatever you ask, you get the chosen scenario's reply. Its question is ready in the box below: send it as it is or write your own.",
   },
@@ -50,7 +59,7 @@ const copy = {
 export function ChatDemo({ locale, scenarios }: { locale: Locale; scenarios: readonly Scenario[] }) {
   const text = copy[locale];
   const [scenarioId, setScenarioId] = useState(() => (scenarios.find((s) => s.locale === locale) ?? scenarios[0])!.id);
-  const scenario = scenarios.find((s) => s.id === scenarioId)!;
+  const scenario = scenarios.find((s) => s.id === scenarioId); // none: the live entry
   const pickerId = useId();
   const hintId = useId();
 
@@ -85,6 +94,9 @@ export function ChatDemo({ locale, scenarios }: { locale: Locale; scenarios: rea
                 onChange={(event) => setScenarioId(event.target.value)}
                 className="w-full max-w-60 appearance-none max-[359px]:max-w-none truncate rounded-full border border-input bg-card py-1 ps-3 pe-8 text-[13px] leading-5 font-medium outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
               >
+                <option value={LIVE_ID} lang={locale}>
+                  {text.live}
+                </option>
                 {scenarios.map((s) => (
                   <option key={s.id} value={s.id} lang={s.locale}>
                     {s.title}
@@ -112,12 +124,12 @@ export function ChatDemo({ locale, scenarios }: { locale: Locale; scenarios: rea
         </header>
 
         <Conversation
-          key={scenario.id}
+          key={scenarioId}
           scenario={scenario}
           intro={
             <div className="flex max-w-[68ch] flex-col gap-1">
-              <p className="font-semibold">{text.introTitle}</p>
-              <p className="text-muted-foreground">{text.intro}</p>
+              <p className="font-semibold">{scenario ? text.introTitle : text.liveIntroTitle}</p>
+              <p className="text-muted-foreground">{scenario ? text.intro : text.liveIntro}</p>
             </div>
           }
         />
@@ -127,11 +139,12 @@ export function ChatDemo({ locale, scenarios }: { locale: Locale; scenarios: rea
 }
 
 /**
- * One conversation in one scenario. Picking another scenario unmounts it, and useChat stops a
- * reply that is still streaming when its component unmounts (@ai-sdk/react 4).
+ * One conversation: in a recorded scenario, or (no scenario) with the live model. Picking another entry
+ * unmounts it, and useChat stops a reply that is still streaming when its component unmounts (@ai-sdk/react 4).
+ * The live model reads text only, so the live conversation has no attachments.
  */
-function Conversation({ scenario, intro }: { scenario: Scenario; intro: ReactNode }) {
-  const chat = useHiwarChat({ api: `/api/chat?scenario=${scenario.id}&delay=${REPLY_DELAY_MS}` });
+function Conversation({ scenario, intro }: { scenario: Scenario | undefined; intro: ReactNode }) {
+  const chat = useHiwarChat({ api: scenario ? `/api/chat?scenario=${scenario.id}&delay=${REPLY_DELAY_MS}` : '/api/live' });
 
   return (
     <main className="flex min-h-0 flex-1 flex-col">
@@ -151,8 +164,8 @@ function Conversation({ scenario, intro }: { scenario: Scenario; intro: ReactNod
           onSend={chat.send}
           onStop={chat.stop}
           awaitingApproval={hasPendingApproval(chat.messages)}
-          defaultValue={scenario.prompt}
-          attachments
+          defaultValue={scenario?.prompt}
+          attachments={scenario !== undefined}
         />
       </div>
     </main>
