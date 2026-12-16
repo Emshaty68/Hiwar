@@ -89,6 +89,11 @@ export async function POST(request: Request) {
   });
   return createUIMessageStreamResponse({ stream: toUIMessageStream({ stream: result.stream }) });
 }`}</Code>
+      <P>
+        A smaller, standalone version is in the repository:{' '}
+        <A href="https://github.com/Mohamedkhaled68/Hiwar/tree/main/examples/groq-nextjs">examples/groq-nextjs</A>. It is its own Next.js app with its own key, and it
+        imports nothing from this website.
+      </P>
       <P>To run it yourself, create a key in the Groq console and put it in <C>.env.local</C> at the project root, then restart the dev server:</P>
       <Code>{`GROQ_API_KEY=your-key-here`}</Code>
       <P>
