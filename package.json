@@ -37,6 +37,7 @@
     "registry:check": "node scripts/registry-install-check.mjs"
   },
   "dependencies": {
+    "@ai-sdk/groq": "4.0.95",
     "@ai-sdk/react": "4.0.190",
     "@streamdown/code": "2.0.1",
     "ai": "7.0.185",

@@ -69,6 +69,39 @@ export async function POST(request: Request) {
         <li>An error ends the reply as failed, with Retry.</li>
       </List>
 
+      <H2 id="groq">A real model: Groq</H2>
+      <P>
+        Hiwar is a UI library, not a model or a backend: it shows what a server sends. The live entry in the <A href="/en/demo">demo</A> is one such server. The
+        page&apos;s <C>useHiwarChat</C> posts to a route handler, and the route asks a <A href="https://console.groq.com/">Groq</A> model for the reply through the AI SDK&apos;s{' '}
+        <C>@ai-sdk/groq</C> provider. Nothing in Hiwar&apos;s own files imports Groq, and the adapter is the same one the recorded scenarios use.
+      </P>
+      <Code>{`// app/api/live/route.ts (shortened)
+import { createGroq } from '@ai-sdk/groq';
+import { convertToModelMessages, createUIMessageStreamResponse, streamText, toUIMessageStream } from 'ai';
+
+export async function POST(request: Request) {
+  const { messages } = await request.json(); // check them first: the demo's route limits their number and length
+  const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
+  const result = streamText({
+    model: groq('openai/gpt-oss-20b'),
+    messages: await convertToModelMessages(messages),
+    maxOutputTokens: 1024,
+  });
+  return createUIMessageStreamResponse({ stream: toUIMessageStream({ stream: result.stream }) });
+}`}</Code>
+      <P>To run it yourself, create a key in the Groq console and put it in <C>.env.local</C> at the project root, then restart the dev server:</P>
+      <Code>{`GROQ_API_KEY=your-key-here`}</Code>
+      <P>
+        Keep the key on the server. Read it only in the route handler: never in a client component, never in a variable that starts with <C>NEXT_PUBLIC_</C>, never in
+        a message to the browser. Anything in the browser can be read by anyone who opens the page. <C>.env.local</C> is git-ignored; commit only <C>.env.example</C>, with
+        no value. A deployed site does not read your <C>.env.local</C>: add <C>GROQ_API_KEY</C> under Settings, Environment Variables in Vercel, and deploy again.
+      </P>
+      <P>
+        A public endpoint needs limits, because anyone can call it. The demo&apos;s route refuses anything but plain text, keeps the last 12 messages of at most 2,000
+        characters, caps a reply at 1,024 tokens, uses a model chosen on the server, and answers a rate limit (429) or any other failure with a fixed sentence, never the provider&apos;s text. Limiting how often
+        one visitor can call it is the host&apos;s job; on Vercel, add a rate-limit rule in the project&apos;s Firewall.
+      </P>
+
       <H2 id="approvals">Approvals</H2>
       <P>
         A tool set to <C>&apos;user-approval&apos;</C> in <C>streamText</C>&apos;s <C>toolApproval</C> option sends an approval request instead of running. Thread shows it with Approve and Reject when you pass <C>onApprove</C> and <C>onReject</C>,
