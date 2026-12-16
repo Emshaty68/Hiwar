@@ -1,6 +1,6 @@
 ## Task
 
-Closes #<!-- issue --> · <!-- T0.0 title from docs/TASKS.md -->
+Closes #<!-- issue -->
 
 ## What changed
 

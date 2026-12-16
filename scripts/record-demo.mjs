@@ -1,9 +1,8 @@
-// Records the demo video (docs/DEMO-VIDEO.md) from the live site with Playwright, with captions and
-// a visible cursor drawn into the page, then trims and encodes it to MP4 with ffmpeg (on PATH).
+// Records the demo video (docs/DEMO-VIDEO.md) from the live site with Playwright, with no captions,
+// a visible cursor drawn into the page and a title and an end card, then trims and encodes it to MP4 with ffmpeg (on PATH).
 //
 //   pnpm demo:video        writes public/demo/hiwar-demo.mp4 (BASE_URL=https://hiwar-mu.vercel.app by default)
 //
-// The end card's test numbers are written below by hand: update them with the README's.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +14,7 @@ const out = join(import.meta.dirname, '..', 'public', 'demo');
 const raw = mkdtempSync(join(tmpdir(), 'hiwar-demo-'));
 const size = { width: 1280, height: 720 };
 
-// Captions, a cursor dot and the title/end cards, injected into every page the demo loads.
+// A cursor dot and the title/end cards, injected into every page the demo loads.
 const overlay = () => {
   const ensure = (id, css) => {
     let el = document.getElementById(id);
@@ -26,14 +25,6 @@ const overlay = () => {
       document.body.appendChild(el);
     }
     return el;
-  };
-  window.__caption = (text) => {
-    const el = ensure(
-      'demo-caption',
-      'position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:99999;max-width:880px;padding:12px 22px;border-radius:14px;background:rgba(15,15,15,.86);color:#fff;font:600 21px/1.45 system-ui,sans-serif;text-align:center;direction:ltr;transition:opacity .35s;pointer-events:none;box-shadow:0 8px 30px rgba(0,0,0,.25)',
-    );
-    el.style.opacity = text ? '1' : '0';
-    if (text) el.innerHTML = text;
   };
   window.__card = (html) => {
     const el = ensure(
@@ -64,23 +55,28 @@ await context.addInitScript(overlay);
 const page = await context.newPage();
 const started = Date.now();
 const wait = (ms) => page.waitForTimeout(ms);
-const caption = (text) => page.evaluate((t) => window.__caption(t), text);
 const card = (html) => page.evaluate((h) => window.__card(h), html);
 
 async function pointAndClick(locator, { click = true } = {}) {
+  await locator.scrollIntoViewIfNeeded();
   const box = await locator.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 22 });
   await wait(250);
   if (click) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
-async function choose(id, label) {
-  await pointAndClick(page.getByRole('combobox', { name: label }), { click: false });
-  await page.getByRole('combobox', { name: label }).selectOption(id);
-  await wait(400);
-}
 const stopButton = (name) => page.getByRole('button', { name, exact: true });
 
-// 0–4 s: title card over the empty Arabic demo.
+// Each step waits for the reply to finish: a live reply (Groq) takes as long as it takes.
+async function replyDone(stopName) {
+  await stopButton(stopName).waitFor({ state: 'visible', timeout: 30_000 });
+  await stopButton(stopName).waitFor({ state: 'hidden', timeout: 90_000 });
+  await wait(1200);
+}
+/** The nth suggestion in the nth list of the empty chat (0: live questions, 1: recorded examples). */
+const chip = (list, n) => page.locator('main ul').nth(list).locator('button').nth(n);
+const back = (name) => pointAndClick(page.getByRole('button', { name, exact: true }));
+
+// 0–4 s: title card over the live chat, in Arabic.
 await page.goto(`${base}/ar/demo`);
 await page.waitForLoadState('networkidle');
 await page.mouse.move(640, 400);
@@ -88,71 +84,52 @@ const offset = (Date.now() - started) / 1000; // the blank page before this is t
 await card('<div style="font-size:54px;font-weight:700">Hiwar · حوار</div><div>Arabic-first React components for AI chat interfaces</div>');
 await wait(2600);
 await card('');
-await caption('Arabic first: right-to-left, Arabic strings, Arabic line height');
-await wait(1400);
+await wait(1200);
 
-// 4–16 s: an Arabic reply streams in, with numbered sources.
-await choose('ar-citations', 'السيناريو');
-await caption('Replies stream in, with numbered sources you can open');
-await pointAndClick(page.getByRole('button', { name: 'إرسال', exact: true }));
-await stopButton('إيقاف').waitFor({ state: 'hidden', timeout: 30_000 });
-await wait(500);
+// A live answer from a real model: a table, streamed into the page.
+await pointAndClick(chip(0, 1));
+await replyDone('إيقاف');
+await wait(1500);
+
+// Recorded examples, for what a text model alone cannot show: sources, then a tool call that waits for approval.
+await back('محادثة جديدة');
+await wait(600);
+await pointAndClick(chip(1, 2));
+await replyDone('إيقاف');
 await pointAndClick(page.getByRole('button', { name: /المصدر 1/ }).first());
 await wait(2200);
 await page.keyboard.press('Escape');
 await wait(300);
 
-// 16–28 s: a table builds without flicker; Stop, then Retry.
-await choose('ar-table', 'السيناريو');
-await caption('Half-written markdown never flickers. Stop and Retry work mid-reply');
-await pointAndClick(page.getByRole('button', { name: 'إرسال', exact: true }));
-await stopButton('إيقاف').waitFor({ state: 'visible' });
-await wait(2300);
-await pointAndClick(stopButton('إيقاف'));
-await wait(1400);
-await pointAndClick(page.getByRole('button', { name: 'إعادة المحاولة', exact: true }).last());
-await wait(3000);
-
-// 28–40 s: an approval request holds the reply until a person answers.
-await choose('ar-approval', 'السيناريو');
-await caption('A tool call can wait for a person’s approval. Send is held until then');
-await pointAndClick(page.getByRole('button', { name: 'إرسال', exact: true }));
+await back('العودة إلى المحادثة الحيّة');
+await wait(600);
+await pointAndClick(chip(1, 1));
 const approve = page.getByRole('button', { name: 'موافقة', exact: true });
 await approve.waitFor({ state: 'visible', timeout: 30_000 });
-await wait(1200);
-await pointAndClick(page.getByRole('button', { name: 'إرسال', exact: true }), { click: false });
-await wait(1500);
-await caption('Approve, and the reply goes on');
-await pointAndClick(approve);
-await stopButton('إيقاف').waitFor({ state: 'hidden', timeout: 30_000 });
 await wait(1600);
+await pointAndClick(approve);
+await replyDone('إيقاف');
 
-// 40–50 s: the same components in English, with a failed tool call.
-await caption('The same components in English, left to right');
+// The same page in English, left to right, with a live answer, then dark.
+await back('العودة إلى المحادثة الحيّة');
+await wait(400);
 await pointAndClick(page.getByRole('link', { name: 'English' }));
-await page.waitForURL('**/en');
+await page.waitForURL('**/en/demo');
 await page.waitForLoadState('networkidle');
 await page.mouse.move(640, 400);
-await caption('The same components in English, left to right, including a failed tool call');
-await choose('en-tool-error', 'Scenario');
-await pointAndClick(page.getByRole('button', { name: 'Send', exact: true }));
-await stopButton('Stop').waitFor({ state: 'hidden', timeout: 30_000 });
-await wait(2400);
-
-// 50–55 s: dark theme.
-await caption('Light and dark, from the OS or a switch');
+await wait(600);
+await pointAndClick(chip(0, 0));
+await replyDone('Stop');
 await pointAndClick(page.getByRole('button', { name: 'Dark theme' }));
-await wait(3800);
-await caption('');
+await wait(3200);
 
-// 55–60 s: end card.
+// End card.
 await card(
   '<div style="font-size:40px;font-weight:700">Hiwar · حوار</div>' +
     '<div>hiwar-mu.vercel.app</div>' +
-    '<code style="font:500 20px/1.4 ui-monospace,monospace;background:rgba(0,0,0,.25);padding:10px 16px;border-radius:10px">npx shadcn add @hiwar/thread @hiwar/composer</code>' +
-    '<div style="font-size:18px;opacity:.9">891 unit tests · 263 end-to-end tests · axe: 0 violations in Arabic and English, light and dark</div>',
+    '<code style="font:500 20px/1.4 ui-monospace,monospace;background:rgba(0,0,0,.25);padding:10px 16px;border-radius:10px">npx shadcn add @hiwar/thread @hiwar/composer</code>',
 );
-await wait(4600);
+await wait(4200);
 
 const video = page.video();
 await context.close();

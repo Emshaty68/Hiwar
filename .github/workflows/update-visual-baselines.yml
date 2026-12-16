@@ -1,7 +1,7 @@
 name: Update visual baselines
 
 # Renders every fixture on Linux, as CI's visual job does, and commits the screenshots to the
-# branch: the Linux baselines that job compares with (D10, docs/WORKFLOW.md "Visual tests").
+# branch: the Linux baselines that job compares with (D10, docs/TESTING.md "Visual tests").
 #
 # Two manual ways to run it:
 # - on a pull request: add the label "update-visual-baselines" (works before this file is on main);
