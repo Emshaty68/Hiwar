@@ -7,7 +7,7 @@ An Arabic-first kit of React components for AI chat interfaces: streaming answer
 | **العربية** | ![An Arabic reply with citations](docs/images/demo-ar-light.png) | ![An Arabic approval request](docs/images/demo-ar-dark.png) |
 | **English** | ![An English approval request](docs/images/demo-en-light.png) | ![An English tool call that fails](docs/images/demo-en-dark.png) |
 
-> **Site:** [hiwar-mu.vercel.app](https://hiwar-mu.vercel.app) · **Demo:** [Arabic](https://hiwar-mu.vercel.app/ar/demo), [English](https://hiwar-mu.vercel.app/en/demo) · [Docs](https://hiwar-mu.vercel.app/en/docs) · [Storybook](https://hiwar-mu.vercel.app/storybook/) · [Registry](https://hiwar-mu.vercel.app/r/registry.json) · **v0.3.0**, [MIT](LICENSE)
+> **Site:** [hiwar-mu.vercel.app](https://hiwar-mu.vercel.app) · **Demo:** [Arabic](https://hiwar-mu.vercel.app/ar/demo), [English](https://hiwar-mu.vercel.app/en/demo) · [Docs](https://hiwar-mu.vercel.app/en/docs) · [Storybook](https://hiwar-mu.vercel.app/storybook/) · [Registry](https://hiwar-mu.vercel.app/r/registry.json) · **v0.4.0**, [MIT](LICENSE)
 
 [![The demo video: an Arabic approval request waiting for a person's answer](docs/images/demo-video-poster.png)](public/demo/hiwar-demo.mp4)
 
@@ -53,7 +53,7 @@ The full comparison is in [docs/COMPETITORS.md](docs/COMPETITORS.md).
 
 ## Status
 
-**v0.3.0** is the first public release ([changelog](CHANGELOG.md)). It is a small, finished kit, maintained lightly. It doesn't follow a product roadmap: ideas for later are in [docs/BACKLOG.md](docs/BACKLOG.md), and they depend on real use. Issues and pull requests are welcome.
+**v0.4.0** ([changelog](CHANGELOG.md)); v0.3.0 was the first public release. It is a small, finished kit, maintained lightly. It doesn't follow a product roadmap: ideas for later are in [docs/BACKLOG.md](docs/BACKLOG.md), and they depend on real use. Issues and pull requests are welcome.
 
 ## Install
 
@@ -108,12 +108,12 @@ The folder rule is enforced by ESLint. [Architecture](docs/ARCHITECTURE.md) has 
 
 ## Numbers
 
-As of v0.3.0 (2026-12-14):
+As of v0.4.0 (2026-12-16):
 
 | | |
 |---|---|
-| Unit and component tests (Vitest) | 891 |
-| End-to-end tests (Playwright, desktop + phone + Storybook) | 280 |
+| Unit and component tests (Vitest) | 908 |
+| End-to-end tests (Playwright, desktop + phone + Storybook) | 304 |
 | Stories checked with axe, in ar/en × light/dark | 84 stories × 4, **0 violations** |
 | Demo scenarios checked with axe | 13, in ar and en, **0 violations** |
 | Site pages checked with axe (home and docs) | 10, in light and dark, **0 violations** |

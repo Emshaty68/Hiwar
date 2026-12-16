@@ -14,7 +14,6 @@ These are ideas, not commitments. Pick one up only if real use asks for it. The 
 | 8 | **Screen-reader pass** (NVDA and VoiceOver) **and a real iPhone pass** | Verifies by hand what axe and the emulated phone can't | M |
 | 9 | **Scroll restore and prepended history** in Thread | Needed once a product keeps threads; shadcn's Message Scroller does it | M–L |
 | 10 | **Long-thread performance check** (200 messages, bundle size) | Puts a number on the memoised rendering ARCHITECTURE describes | S–M |
-| 11 | **Live mode**: a real model behind a rate limit on the demo (D9) | The demo shows real replies, not recorded ones | M |
 | 12 | **Base UI variants** of the components that use Radix | shadcn now ships Base UI and React Aria; some users won't add Radix | L |
 | 13 | **Thread list and persistence adapters** | Product features; only if a user needs them | L |
 | 14 | **Message and Markdown set their own `dir` and `lang`** from HiwarProvider, as Thread and Composer do. Found in R3: used alone in a page of the other direction, a Message lays out in the page's direction (the home page wraps its previews to avoid it) | Removes a trap when you build your own layout; the provider's comment says every component does this | S |
